@@ -1,0 +1,71 @@
+  <!-- Гена Панасин https://www.behance.net/dilnok	Веб приложение для комментирования медиафайлов  -->
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Медиа Комментатор</title>
+  <!-- Подключение CSS стилей -->
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Боковая панель -->
+    <div class="sidebar">
+      <div>
+        <button id="selectFolderButton" class="buttons">Выбрать папку с медиа</button>
+        <button id="refreshButton" class="buttons refresh"><span>Обновить</span></button>
+        <ul id="mediaList"></ul>
+      </div>
+      
+      <div class="commenter-name-area">
+        <input type="text" id="commenterNameInput" placeholder="Имя">
+        <select id="commenterColorSelect">
+          <option style="color: #000;" value="#000000">■</option>
+          <option style="color: #ff0032;" value="#ff0032">■</option>
+          <option style="color: #ff00d4;" value="#ff00d4">■</option>
+          <option style="color: #a200ff;" value="#a200ff">■</option>
+          <option style="color: #2600ff;" value="#2600ff">■</option>
+          <option style="color: #00a2ff;" value="#00a2ff">■</option>
+          <option style="color: #00ffbf;" value="#00ffbf">■</option>
+          <option style="color: #00ff40;" value="#00ff40">■</option>
+          <option style="color: #91ff00;" value="#91ff00">■</option>
+          <option style="color: #ffae00;" value="#ffae00">■</option>
+        </select>
+      </div>
+    </div>
+    
+    <!-- Основное содержимое -->
+    <div class="main-content">
+      <!-- Контейнер для медиа -->
+      <div class="media-container">
+        <video id="videoPlayer" style="display: none;"></video>
+        <img id="imageViewer" style="display: none;" alt="Изображение" />
+        <!-- Панель инструментов -->
+        <div class="toolbar">
+          <button id="zoomInButton">+</button>
+          <button id="zoomOutButton">−</button>
+          <button id="resetViewButton">Сбросить вид</button>
+        </div>
+      </div>
+      
+      <!-- Секция комментариев -->
+      <div class="comments-section">
+        <div id="commentsList" class="comments-list"></div>
+        <div class="comment-input-area">
+          <textarea id="commentInput" placeholder="Введите комментарий..."></textarea>
+          <button id="sendCommentButton">Отправить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Скрипты -->
+  <script src="js/file_manager.js"></script>
+  <script src="js/file_selection.js"></script>
+  <!-- <script src="js/media_display.js"></script> -->
+  <script src="js/comments.js"></script>
+  <script src="js/zoom_pan.js"></script>
+  <script src="js/sidebar_resize.js"></script>
+</body>
+</html>
