@@ -342,3 +342,29 @@ body {
   outline: none;
   border-color: var(--primary-color);
 }
+
+/* Стили для панели запроса разрешений */
+.permission-banner {
+  background-color: var(--secondary-color);
+  color: var(--dark-text-color);
+  padding: 15px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  border-bottom: 1px solid var(--primary-color);
+}
+
+.permission-banner span {
+  margin-right: 15px;
+}
+
+.permission-banner button {
+  padding: 8px 15px;
+  font-size: var(--font-size-base);
+  cursor: pointer;
+  border: none;
+  background-color: var(--primary-color);
+  color: var(--light-text-color);
+  border-radius: var(--border-radius);
+}

@@ -9,6 +9,10 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <div id="permission-banner" class="permission-banner" style="display: none;">
+    <span id="permission-text">Для доступа к папке требуется ваше разрешение.</span>
+    <button id="grantPermissionButton">Разрешить доступ</button>
+  </div>
   <div class="container">
     <!-- Боковая панель -->
     <div class="sidebar">
@@ -61,9 +65,11 @@
   </div>
 
   <!-- Скрипты -->
+  <script src="js/apitable.umd.js"></script>
+  <script src="js/apitable_init.js"></script>
+  <script src="js/indexeddb_manager.js"></script>
   <script src="js/file_manager.js"></script>
   <script src="js/file_selection.js"></script>
-  <!-- <script src="js/media_display.js"></script> -->
   <script src="js/comments.js"></script>
   <script src="js/zoom_pan.js"></script>
   <script src="js/sidebar_resize.js"></script>

@@ -3,12 +3,33 @@
 const selectFolderButton = document.getElementById('selectFolderButton');
 const refreshButton = document.getElementById('refreshButton');
 
+// --- Элементы для панели разрешений ---
+const permissionBanner = document.getElementById('permission-banner');
+const grantPermissionButton = document.getElementById('grantPermissionButton');
+let pendingFolderHandle = null; // Для хранения хэндла в ожидании клика пользователя
+
 selectFolderButton.addEventListener('click', async () => {
   try {
-    selectedFolderHandle = await window.showDirectoryPicker();
+    // 1. Пользователь выбирает папку
+    const handle = await window.showDirectoryPicker();
+
+    // 2. Сохраняем хэндл, обновляем URL
+    const folderId = handle.name;
+    await storeFolderHandle(folderId, handle);
+ 
+    const newUrl = new URL(window.location);
+    // Используем хэш (#) вместо параметра запроса (?), чтобы избежать проблем с ярлыками для локальных файлов.
+    newUrl.hash = 'folder=' + encodeURIComponent(folderId);
+    history.pushState({ path: newUrl.href }, '', newUrl.href);
+ 
+    // 3. Загружаем файлы из новой папки
+    selectedFolderHandle = handle;
     await loadMediaFiles();
   } catch (error) {
-    console.error('Ошибка при выборе папки:', error);
+    // Пользователь, скорее всего, отменил выбор
+    if (error.name !== 'AbortError') {
+      console.error('Ошибка при выборе папки:', error);
+    }
   }
 });
 
@@ -18,76 +39,101 @@ refreshButton.addEventListener('click', async () => {
   }
 });
 
+/**
+ * Флаг для предотвращения многократного запуска функции инициализации.
+ */
+let isInitializing = false;
 
+/**
+ * Проверяет URL на наличие хэша папки и пытается ее загрузить.
+ */
+async function initializeFromUrl() {
+  if (isInitializing) return;
+  isInitializing = true;
 
-// Проверка, является ли файл медиафайлом
-function isMediaFile(filename) {
-  const extensions = ['.mp4', '.avi', '.mkv', '.jpg', '.jpeg', '.png', '.gif'];
-  return extensions.some(ext => filename.toLowerCase().endsWith(ext));
-}
+  try {
+    const hash = window.location.hash;
+    if (!hash.startsWith('#folder=')) {
+      return;
+    }
 
-// Определение типа медиафайла
-function getMediaType(filename) {
-  const videoExtensions = ['.mp4', '.avi', '.mkv'];
-  const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif'];
+    const folderId = decodeURIComponent(hash.substring('#folder='.length));
 
-  if (videoExtensions.some(ext => filename.toLowerCase().endsWith(ext))) {
-    return 'video';
-  } else if (imageExtensions.some(ext => filename.toLowerCase().endsWith(ext))) {
-    return 'image';
-  } else {
-    return 'unknown';
+    // Если эта папка уже открыта, ничего не делаем.
+    if (selectedFolderHandle && selectedFolderHandle.name === folderId) {
+      return;
+    }
+
+    const handle = await getFolderHandle(folderId);
+    if (!handle) {
+      console.warn(`Папка "${folderId}" не найдена в хранилище. Выберите ее вручную, чтобы сохранить для будущих запусков.`);
+      return;
+    }
+
+    // Проверяем статус разрешения, не запрашивая его.
+    const permissionStatus = await handle.queryPermission({ mode: 'readwrite' });
+
+    if (permissionStatus === 'granted') {
+      // Разрешение уже есть, загружаем напрямую.
+      console.log(`Разрешение для папки "${folderId}" уже есть. Загрузка...`);
+      selectedFolderHandle = handle;
+      await loadMediaFiles();
+    } else if (permissionStatus === 'prompt') {
+      // Нужно запросить разрешение через клик пользователя.
+      console.log(`Требуется разрешение для папки "${folderId}". Ожидание действия пользователя.`);
+      pendingFolderHandle = handle; // Сохраняем хэндл
+      permissionBanner.querySelector('#permission-text').textContent = `Для доступа к папке "${folderId}" требуется ваше разрешение.`;
+      permissionBanner.style.display = 'block';
+    } else {
+      // Доступ запрещен.
+      console.error(`Доступ к папке "${folderId}" запрещен.`);
+      alert(`Доступ к папке "${folderId}" был ранее запрещен. Чтобы разрешить доступ, вам может потребоваться сбросить разрешения для этого сайта в настройках браузера.`);
+    }
+  } catch (error) {
+    console.error('Ошибка при инициализации из URL:', error);
+  } finally {
+    isInitializing = false;
   }
 }
 
-// Функция для выбора и отображения медиа
-async function selectMedia(index) {
-  currentMediaFile = mediaFiles[index];
-  const file = await currentMediaFile.handle.getFile();
-  const url = URL.createObjectURL(file);
+/**
+ * Обработчик для кнопки "Разрешить доступ".
+ */
+grantPermissionButton.addEventListener('click', async () => {
+  if (!pendingFolderHandle) return;
 
-  // Обновление отображаемого имени файла
-  const fileNameDisplay = document.getElementById('fileNameDisplay');
-  if (fileNameDisplay) {
-    fileNameDisplay.textContent = currentMediaFile.name;
-    console.log("Имя файла обновлено:", currentMediaFile.name);
-  } else {
-    console.error("Элемент 'fileNameDisplay' не найден в DOM.");
+  try {
+    // Теперь можно запросить разрешение, так как это действие пользователя.
+    const permission = await pendingFolderHandle.requestPermission({ mode: 'readwrite' });
+    if (permission === 'granted') {
+      permissionBanner.style.display = 'none'; // Прячем панель
+      selectedFolderHandle = pendingFolderHandle;
+      pendingFolderHandle = null; // Очищаем ожидающий хэндл
+      await loadMediaFiles();
+    } else {
+      alert('Вы не предоставили разрешение на доступ к папке.');
+    }
+  } catch (error) {
+    console.error('Ошибка при запросе разрешения:', error);
+    alert('Произошла ошибка при запросе разрешения.');
   }
+});
 
-  if (currentMediaFile.type === 'video') {
-    videoPlayer.style.display = 'block';
-    imageViewer.style.display = 'none';
-    videoPlayer.src = url;
+// --- Инициализация приложения ---
 
-    videoPlayer.addEventListener('loadedmetadata', () => {
-      commentCanvas.width = videoPlayer.clientWidth;
-      commentCanvas.height = videoPlayer.clientHeight;
-    });
+// Обработчик изменения хэша в URL.
+const handleHashChange = () => {
+    // Прячем панель и сбрасываем состояние при навигации.
+    permissionBanner.style.display = 'none';
+    pendingFolderHandle = null;
+    initializeFromUrl();
+};
 
-    videoPlayer.play();
-  } else if (currentMediaFile.type === 'image') {
-    videoPlayer.style.display = 'none';
-    imageViewer.style.display = 'block';
-    imageViewer.src = url;
+// Запускаем инициализацию после загрузки страницы.
+window.addEventListener('DOMContentLoaded', () => {
+    // Небольшая задержка для надежности, на случай если браузер применяет хэш с опозданием.
+    setTimeout(initializeFromUrl, 100);
+});
 
-    imageViewer.addEventListener('load', () => {
-      commentCanvas.width = imageViewer.clientWidth;
-      commentCanvas.height = imageViewer.clientHeight;
-    });
-  } else {
-    console.error('Неизвестный тип медиа файла');
-  }
-
-  clearComments();
-  await loadComments();
-  updateSelectedMedia(index);
-}
-
-// Обновление выбранного медиафайла
-function updateSelectedMedia(index) {
-  const items = document.querySelectorAll('#mediaList li');
-  items.forEach((item, i) => {
-    item.classList.toggle('selected', i === index);
-  });
-}
+// Слушаем изменения в URL для навигации.
+window.addEventListener('hashchange', handleHashChange);

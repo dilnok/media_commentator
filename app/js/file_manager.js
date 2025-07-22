@@ -3,33 +3,103 @@
 let mediaFiles = [];
 let currentMediaFile;
 let selectedFolderHandle;
+let airtableFileRecords = new Map(); // Кэш записей из Airtable <fileName, record>
 
 const mediaList = document.getElementById('mediaList');
 const videoPlayer = document.getElementById('videoPlayer');
 const imageViewer = document.getElementById('imageViewer');
-const commentCanvas = document.createElement('canvas');
 
-commentCanvas.style.display = 'none'; // Скрываем canvas, если он не нужен на экране
-document.body.appendChild(commentCanvas);
+/**
+ * Загружает все записи из таблицы APITable, обрабатывая пагинацию.
+ * Это более надежная замена встроенному методу queryAll, так как мы явно контролируем параметры на каждой странице.
+ * @param {object} datasheet - Инстанс таблицы из SDK APITable.
+ * @param {object} options - Опции для запроса (например, fieldKey, filterByFormula).
+ * @returns {Promise<Array>} - Массив всех записей.
+ */
+async function queryAllRecords(datasheet, options) {
+  const allRecords = [];
+  let pageNum = 1;
+  const pageSize = 200; // Можно настроить, 200 - хороший баланс
+
+  while (true) {
+    const response = await datasheet.records.query({
+      ...options,
+      pageSize,
+      pageNum,
+    });
+
+    if (!response.success) {
+      throw new Error(`APITable query failed: ${response.message}`);
+    }
+
+    const records = response.data.records;
+    if (records && records.length > 0) {
+      allRecords.push(...records);
+    }
+
+    if (!records || records.length < pageSize) {
+      // Это была последняя страница
+      break;
+    }
+    pageNum++;
+  }
+  return allRecords;
+}
 
 // Функция загрузки медиафайлов
 async function loadMediaFiles() {
   mediaFiles = [];
   mediaList.innerHTML = '';
+  airtableFileRecords.clear();
 
-  await loadAllComments(); // Загружаем все данные из comments.json, включая completed
+  // 1. Загружаем все записи о файлах из Airtable
+  try {
+    // Используем нашу собственную функцию для надежной загрузки всех записей
+    const allFileRecordsFromApi = await queryAllRecords(filesDatasheet, { fieldKey: 'name' });
 
+    for (const record of allFileRecordsFromApi) {
+      // Добавим проверку, что запись и поле 'fields' существуют,
+      // чтобы избежать ошибок с пустыми или поврежденными строками в базе данных.
+      if (record && record.fields && record.fields.FileName) {
+        // APITable SDK возвращает recordId, а не просто id
+        const airtableRecord = { id: record.recordId, fields: record.fields };
+        airtableFileRecords.set(record.fields.FileName, airtableRecord);
+      } else {
+        console.warn('Пропущена некорректная запись из APITable:', record);
+      }
+    }
+  } catch (error) {
+    console.error("Не удалось загрузить данные из APITable. Работа с комментариями и статусами невозможна.", error);
+    alert("Ошибка подключения к базе данных APITable. Проверьте настройки в apitable_init.js и доступность сервера. Подробности в консоли разработчика (F12).");
+    return; // Прерываем выполнение, если база недоступна
+  }
+
+  // 2. Сканируем локальную папку
   for await (const entry of selectedFolderHandle.values()) {
     if (entry.kind === 'file' && isMediaFile(entry.name)) {
+      // 3. Синхронизируем с Airtable: если файла нет в базе, создаем его
+      let airtableRecord = airtableFileRecords.get(entry.name);
+      if (!airtableRecord) {
+        try {
+          // Используем SDK для создания записи
+          const response = await filesDatasheet.records.create([{ fields: { "FileName": entry.name, "Completed": false } }]);
+          if (!response.success) throw new Error(response.message);
+          
+          const newSdkRecord = response.data.records[0];
+          airtableRecord = { id: newSdkRecord.recordId, fields: newSdkRecord.fields };
+          airtableFileRecords.set(entry.name, airtableRecord);
+        } catch (error) {
+          console.error(`Не удалось создать запись для файла ${entry.name} в Airtable.`, error);
+          continue; // Пропускаем этот файл, если не удалось создать запись
+        }
+      }
+
       const file = await entry.getFile();
       const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
 
       const mediaMetadata = await getMediaMetadata(file, entry.name);
       const duration = mediaMetadata.duration ? formatDuration(mediaMetadata.duration) : 'N/A';
       const resolution = mediaMetadata.width && mediaMetadata.height ? `${mediaMetadata.width}x${mediaMetadata.height}` : 'N/A';
-
-      // Проверяем, есть ли данные о файле в commentsData, и берём completed оттуда
-      const fileCommentsData = commentsData[entry.name] || { comments: [], completed: false };
 
       mediaFiles.push({
         name: entry.name,
@@ -40,7 +110,20 @@ async function loadMediaFiles() {
         duration: duration,
         type: mediaMetadata.type,
         resolution: resolution,
-        completed: fileCommentsData.completed // Состояние выполнения из commentsData
+        completed: airtableRecord.fields.Completed || false,
+        airtableId: airtableRecord.id, // id здесь это recordId
+        // Поле 'Comments' из APITable может возвращать данные в разных форматах.
+        // Этот код определяет, является ли это массивом объектов (и извлекает ID)
+        // или уже готовым массивом ID.
+        commentIds: (() => {
+          const rawComments = airtableRecord.fields.Comments || [];
+          if (rawComments.length > 0 && typeof rawComments[0] === 'object' && rawComments[0] !== null && 'recordId' in rawComments[0]) {
+            // Формат: [ { recordId: '...' }, { recordId: '...' } ]
+            return rawComments.map(commentLink => commentLink.recordId);
+          }
+          // Предполагаем, что это уже массив ID, например: [ 'rec...', 'rec...' ] или пустой массив.
+          return rawComments;
+        })()
       });
     }
   }
@@ -61,13 +144,13 @@ async function loadMediaFiles() {
       media.completed = !media.completed;
       checkmarkButton.innerHTML = media.completed ? '✔️' : '☐';
       listItem.classList.toggle('completed', media.completed);
-      await loadMediaFiles();
-      // Обновляем completed в commentsData
-      if (!commentsData[media.name]) {
-        commentsData[media.name] = { comments: [], completed: false };
+      try {
+        // Используем SDK для обновления записи
+        await filesDatasheet.records.update([{ recordId: media.airtableId, fields: { "Completed": media.completed } }]);
+      } catch (error) {
+        console.error(`Не удалось обновить статус для файла ${media.name}`, error);
+        // Можно вернуть чекбокс в исходное состояние
       }
-      commentsData[media.name].completed = media.completed;
-      await saveComments(); // Сохраняем в comments.json
     });
 
     // Создаем контейнер для информации о медиафайле
@@ -77,7 +160,7 @@ async function loadMediaFiles() {
       <span> ${media.size}mb</span>
       <span> ${media.resolution}px</span>
       <span> ${media.duration}sec</span>
-      <span> <span class="comment-count">${commentsData[media.name] && commentsData[media.name].comments ? commentsData[media.name].comments.length : 0}</span></span>
+      <span> <span class="comment-count">${media.commentIds.length}</span></span>
     `;
 
     // Собираем элемент списка
@@ -195,21 +278,11 @@ async function selectMedia(index) {
     imageViewer.style.display = 'none';
     videoPlayer.src = url;
 
-    videoPlayer.addEventListener('loadedmetadata', () => {
-      commentCanvas.width = videoPlayer.clientWidth;
-      commentCanvas.height = videoPlayer.clientHeight;
-    }, { once: true });
-
     videoPlayer.play();
   } else if (currentMediaFile.type === 'image') {
     videoPlayer.style.display = 'none';
     imageViewer.style.display = 'block';
     imageViewer.src = url;
-
-    imageViewer.addEventListener('load', () => {
-      commentCanvas.width = imageViewer.clientWidth;
-      commentCanvas.height = imageViewer.clientHeight;
-    }, { once: true });
   } else {
     console.error('Неизвестный тип медиафайла');
   }
