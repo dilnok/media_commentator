@@ -24,6 +24,7 @@ selectFolderButton.addEventListener('click', async () => {
  
     // 3. Загружаем файлы из новой папки
     selectedFolderHandle = handle;
+    document.title = `${selectedFolderHandle.name}`;
     await loadMediaFiles();
   } catch (error) {
     // Пользователь, скорее всего, отменил выбор
@@ -77,6 +78,7 @@ async function initializeFromUrl() {
       // Разрешение уже есть, загружаем напрямую.
       console.log(`Разрешение для папки "${folderId}" уже есть. Загрузка...`);
       selectedFolderHandle = handle;
+      document.title = `${selectedFolderHandle.name}`;
       await loadMediaFiles();
     } else if (permissionStatus === 'prompt') {
       // Нужно запросить разрешение через клик пользователя.
@@ -108,6 +110,7 @@ grantPermissionButton.addEventListener('click', async () => {
     if (permission === 'granted') {
       permissionBanner.style.display = 'none'; // Прячем панель
       selectedFolderHandle = pendingFolderHandle;
+      document.title = `Медиа Комментатор - ${selectedFolderHandle.name}`;
       pendingFolderHandle = null; // Очищаем ожидающий хэндл
       await loadMediaFiles();
     } else {

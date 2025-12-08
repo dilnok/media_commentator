@@ -44,11 +44,13 @@
       <!-- Контейнер для медиа -->
       <div class="media-container">
         <video id="videoPlayer" style="display: none;"></video>
+        <canvas id="commentCanvas"></canvas>
         <img id="imageViewer" style="display: none;" alt="Изображение" />
         <!-- Панель инструментов -->
         <div class="toolbar">
           <button id="zoomInButton">+</button>
           <button id="zoomOutButton">−</button>
+          <button id="zoom1to1Button">1:1</button>
           <button id="resetViewButton">Сбросить вид</button>
         </div>
       </div>
@@ -57,6 +59,7 @@
       <div class="comments-section">
         <div id="commentsList" class="comments-list"></div>
         <div class="comment-input-area">
+          <button id="drawRegionButton" title="Нарисовать область для комментария">✏️</button>
           <textarea id="commentInput" placeholder="Введите комментарий..."></textarea>
           <button id="sendCommentButton">Отправить</button>
         </div>
@@ -65,12 +68,12 @@
   </div>
 
   <!-- Скрипты -->
-  <script src="js/apitable.umd.js"></script>
-  <script src="js/apitable_init.js"></script>
   <script src="js/indexeddb_manager.js"></script>
   <script src="js/file_manager.js"></script>
   <script src="js/file_selection.js"></script>
+  <!-- <script src="js/media_display.js"></script> -->
   <script src="js/comments.js"></script>
+  <script src="js/user_settings.js"></script>
   <script src="js/zoom_pan.js"></script>
   <script src="js/sidebar_resize.js"></script>
 </body>

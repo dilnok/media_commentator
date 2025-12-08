@@ -173,6 +173,14 @@ body {
   object-fit: contain;
 }
 
+/* Canvas для комментариев */
+#commentCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none; /* По умолчанию клики проходят сквозь canvas */
+}
+
 /* Панель инструментов */
 .toolbar {
   position: absolute;
@@ -209,9 +217,20 @@ body {
   align-items: center;
 }
 
+.comment.highlighted {
+  background-color: var(--secondary-color);
+  border: 1px solid var(--primary-color);
+}
+
 .comment-content {
   display: flex;
   align-items: center;
+}
+
+.comment-content .region-indicator {
+  margin-left: 8px;
+  font-size: var(--font-size-small);
+  cursor: default;
 }
 
 .button-group {
@@ -246,6 +265,20 @@ body {
   background-color: var(--input-bg-color);
 }
 
+/* Кнопка рисования области */
+#drawRegionButton {
+  padding: var(--padding);
+  margin-right: var(--padding);
+  font-size: var(--font-size-base);
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background-color: #fff;
+  border-radius: var(--border-radius);
+}
+#drawRegionButton.active {
+  background-color: var(--secondary-color);
+  border-color: var(--primary-color);
+}
 #commentInput {
   flex-grow: 1;
   padding: var(--padding);
