@@ -93,9 +93,12 @@ async function loadAllComments() {
       if (text) {
         const completedStatuses = JSON.parse(text);
         for (const filename in completedStatuses) {
-          if (commentsData[filename]) {
-            commentsData[filename].completed = completedStatuses[filename].completed;
+          // Если для этого файла еще нет данных (т.е. нет комментариев), создаем запись.
+          if (!commentsData[filename]) {
+            commentsData[filename] = { comments: [], completed: false };
           }
+          // Применяем статус "выполнено".
+          commentsData[filename].completed = completedStatuses[filename].completed;
         }
       }
     } catch (error) {

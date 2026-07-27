@@ -85,6 +85,13 @@ body {
 }
 
 /* Стили элементов списка медиа */
+.loading-status {
+  padding: 5px var(--padding);
+  color: var(--gray-text-color);
+  font-size: var(--font-size-small);
+  min-height: 1.2em; /* Резервируем место, чтобы избежать скачков контента */
+}
+
 #mediaList li {
   position: relative;
   padding: var(--padding);
@@ -118,6 +125,17 @@ body {
 /* Стили для отмеченных файлов */
 .media-item.completed {
   opacity: 0.5; /* Полупрозрачность для визуального отличия */
+}
+
+.media-info-container {
+  width: 100%;
+}
+
+.metadata-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px; /* Небольшой отступ от имени файла */
 }
 
 #mediaList li.selected {

@@ -8,95 +8,173 @@ const mediaList = document.getElementById('mediaList');
 const videoPlayer = document.getElementById('videoPlayer');
 const imageViewer = document.getElementById('imageViewer');
 const commentCanvas = document.getElementById('commentCanvas');
+const loadingStatus = document.getElementById('loadingStatus');
 
-// Функция загрузки медиафайлов
+/**
+ * Загружает медиафайлы из выбранной папки с отображением прогресса.
+ * 1. Собирает все файловые записи.
+ * 2. Фильтрует медиафайлы.
+ * 3. Асинхронно обрабатывает каждый медиафайл, получая его метаданные.
+ * 4. По мере обработки добавляет файлы в `mediaFiles` и обновляет UI.
+ * 5. После завершения сортирует массив `mediaFiles` и перерисовывает список.
+ */
 async function loadMediaFiles() {
+  // 1. Очистка и подготовка
   mediaFiles = [];
   mediaList.innerHTML = '';
+  loadingStatus.textContent = 'Анализ папки...';
+  loadingStatus.style.display = 'block';
 
-  await loadAllComments(); // Загружаем все данные из comments.json, включая completed
+  await loadAllComments(); // Загружаем все комментарии для подсчета
 
+  // 2. Сбор и фильтрация файловых записей
+  let allEntries = [];
   for await (const entry of selectedFolderHandle.values()) {
-    if (entry.kind === 'file' && isMediaFile(entry.name)) {
+    allEntries.push(entry);
+  }
+
+  const mediaEntries = allEntries.filter(entry => entry.kind === 'file' && isMediaFile(entry.name));
+  const totalFiles = mediaEntries.length;
+  let loadedFilesCount = 0;
+  
+  if (totalFiles === 0) {
+    loadingStatus.textContent = 'Медиафайлы не найдены.';
+    return;
+  }
+
+  loadingStatus.textContent = `Загружено ${loadedFilesCount} из ${totalFiles}`;
+  
+  // 3. Асинхронная обработка каждого файла
+  const filePromises = mediaEntries.map(async (entry) => {
+    try {
       const file = await entry.getFile();
       const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
-
       const mediaMetadata = await getMediaMetadata(file, entry.name);
-      const duration = mediaMetadata.duration ? formatDuration(mediaMetadata.duration) : 'N/A';
-      const resolution = mediaMetadata.width && mediaMetadata.height ? `${mediaMetadata.width}x${mediaMetadata.height}` : 'N/A';
 
-      // Проверяем, есть ли данные о файле в commentsData, и берём completed оттуда
       const fileCommentsData = commentsData[entry.name] || { comments: [], completed: false };
 
-      mediaFiles.push({
+      const mediaData = {
         name: entry.name,
         handle: entry,
         size: sizeMB,
         width: mediaMetadata.width,
         height: mediaMetadata.height,
-        duration: duration,
+        duration: mediaMetadata.duration ? formatDuration(mediaMetadata.duration) : 'N/A',
         type: mediaMetadata.type,
-        resolution: resolution,
-        completed: fileCommentsData.completed // Состояние выполнения из commentsData
-      });
-    }
-  }
+        resolution: mediaMetadata.width && mediaMetadata.height ? `${mediaMetadata.width}x${mediaMetadata.height}` : 'N/A',
+        completed: fileCommentsData.completed
+      };
+      
+      mediaFiles.push(mediaData);
 
-  // Сортируем файлы по имени
+      // Обновляем счетчик и текст статуса после каждой успешной загрузки
+      loadedFilesCount++;
+      loadingStatus.textContent = `Загружено ${loadedFilesCount} из ${totalFiles}...`;
+
+    } catch (error) {
+      console.error(`Ошибка при обработке файла ${entry.name}:`, error);
+      // Можно добавить обработку ошибок, например, пропустить файл
+    }
+  });
+
+  // Ожидаем завершения обработки всех файлов
+  await Promise.all(filePromises);
+
+  // 4. Финальная сортировка и отрисовка
+  sortAndRenderMediaList();
+
+  loadingStatus.textContent = `Загружено ${totalFiles} файлов.`;
+  // Прячем статус через несколько секунд для удобства
+  setTimeout(() => {
+    loadingStatus.style.display = 'none';
+  }, 3000);
+}
+
+/**
+ * Сортирует массив `mediaFiles` и отрисовывает полный список.
+ */
+function sortAndRenderMediaList() {
+  // Сортируем массив mediaFiles по имени
   mediaFiles.sort((a, b) => a.name.localeCompare(b.name));
 
-  mediaFiles.forEach((media, index) => {
-    const listItem = document.createElement('li');
-    listItem.classList.add('media-item');
-    listItem.dataset.filename = media.name;
+  // Очищаем список перед отрисовкой
+  mediaList.innerHTML = '';
 
-    // Создаем кнопку-галочку
-    const checkmarkButton = document.createElement('button');
-    checkmarkButton.className = 'checkmark-button';
-    checkmarkButton.innerHTML = media.completed ? '✔️' : '☐';
-
-    // Обработчик клика по кнопке-галочке
-    checkmarkButton.addEventListener('click', async (event) => {
-      event.stopPropagation(); // Предотвращаем срабатывание выбора файла
-      media.completed = !media.completed;
-      checkmarkButton.innerHTML = media.completed ? '✔️' : '☐';
-      listItem.classList.toggle('completed', media.completed);
-      // Обновляем completed в commentsData
-      if (!commentsData[media.name]) {
-        commentsData[media.name] = { comments: [], completed: false };
-      }
-      commentsData[media.name].completed = media.completed;
-      await saveComments(); // Сохраняем в comments.json
-    });
-
-    // Создаем контейнер для информации о медиафайле
-    const mediaInfo = document.createElement('div');
-    mediaInfo.innerHTML = `
-      <strong>${truncateText(media.name, 100)}</strong><br>
-      <span> ${media.size}mb</span>
-      <span> ${media.resolution}px</span>
-      <span> ${media.duration}sec</span>
-      <span> <span class="comment-count">${commentsData[media.name] && commentsData[media.name].comments ? commentsData[media.name].comments.length : 0}</span></span>
-    `;
-
-    // Собираем элемент списка
-    listItem.appendChild(checkmarkButton);
-    listItem.appendChild(mediaInfo);
-
-    // Применяем класс 'completed', если файл уже отмечен
-    if (media.completed) {
-      listItem.classList.add('completed');
-    }
-
-    // Обработчик клика по элементу списка для выбора медиафайла
-    listItem.addEventListener('click', async () => {
-      await selectMedia(index);
-      updateSelectedMedia(index);
-    });
-
+  // Отрисовываем каждый элемент
+  mediaFiles.forEach((media) => {
+    const listItem = createMediaListItem(media);
     mediaList.appendChild(listItem);
   });
 }
+
+/**
+ * Создает DOM-элемент (<li>) для одного медиафайла.
+ * @param {object} media - Объект с данными медиафайла.
+ * @returns {HTMLLIElement} Готовый элемент списка.
+ */
+function createMediaListItem(media) {
+  const listItem = document.createElement('li');
+  listItem.classList.add('media-item');
+  listItem.dataset.filename = media.name;
+
+  // Создаем кнопку-галочку
+  const checkmarkButton = document.createElement('button');
+  checkmarkButton.className = 'checkmark-button';
+  checkmarkButton.innerHTML = media.completed ? '✔️' : '☐';
+
+  // Обработчик клика по кнопке-галочке
+  checkmarkButton.addEventListener('click', async (event) => {
+    event.stopPropagation(); // Предотвращаем срабатывание выбора файла
+    media.completed = !media.completed;
+    checkmarkButton.innerHTML = media.completed ? '✔️' : '☐';
+    listItem.classList.toggle('completed', media.completed);
+    
+    if (!commentsData[media.name]) {
+      commentsData[media.name] = { comments: [], completed: false };
+    }
+    commentsData[media.name].completed = media.completed;
+    await saveComments();
+  });
+
+  // Создаем контейнер для информации о медиафайле
+  const mediaInfo = document.createElement('div');
+  mediaInfo.className = 'media-info-container';
+  const commentCount = commentsData[media.name]?.comments?.length || 0;
+  
+  mediaInfo.innerHTML = `
+    <strong>${truncateText(media.name, 100)}</strong>
+    <div class="metadata-line">
+      <div>
+        <span>${media.size}mb</span>
+        <span>${media.resolution}px</span>
+        <span>${media.duration}sec</span>
+      </div>
+      <div>
+        <span ${commentCount > 0 ? 'class="comment-count"' : ''}>${commentCount}</span>
+      </div>
+    </div>
+  `;
+
+  // Собираем элемент списка
+  listItem.appendChild(checkmarkButton);
+  listItem.appendChild(mediaInfo);
+
+  if (media.completed) {
+    listItem.classList.add('completed');
+  }
+
+  // Обработчик клика по элементу списка
+  listItem.addEventListener('click', async () => {
+    // Находим актуальный индекс в отсортированном массиве mediaFiles
+    const currentIndex = mediaFiles.findIndex(item => item.name === media.name);
+    if (currentIndex !== -1) {
+      await selectMedia(currentIndex);
+    }
+  });
+
+  return listItem;
+}
+
 
 // Усечение текста для длинных имён файлов
 function truncateText(text, maxLength) {
@@ -105,6 +183,7 @@ function truncateText(text, maxLength) {
 
 // Форматирование длительности видео
 function formatDuration(seconds) {
+  if (seconds === null || isNaN(seconds)) return 'N/A';
   const minutes = Math.floor(seconds / 60);
   const remainingSeconds = Math.floor(seconds % 60);
   return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
@@ -121,11 +200,13 @@ async function getMediaMetadata(file, filename) {
 
   if (isVideoFile(filename)) {
     mediaMetadata.type = 'video';
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const video = document.createElement('video');
       video.preload = 'metadata';
+      video.muted = true; // Важно для автовоспроизведения в некоторых браузерах
 
       video.onloadedmetadata = () => {
+        URL.revokeObjectURL(video.src); // Освобождаем память
         resolve({
           width: video.videoWidth,
           height: video.videoHeight,
@@ -134,18 +215,21 @@ async function getMediaMetadata(file, filename) {
         });
       };
 
-      video.onerror = (error) => {
-        reject(error);
+      video.onerror = () => {
+        URL.revokeObjectURL(video.src);
+        console.error(`Не удалось загрузить метаданные для видео: ${filename}`);
+        resolve(mediaMetadata); // Возвращаем пустые метаданные
       };
 
       video.src = URL.createObjectURL(file);
     });
   } else if (isImageFile(filename)) {
     mediaMetadata.type = 'image';
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const img = new Image();
 
       img.onload = () => {
+        URL.revokeObjectURL(img.src);
         resolve({
           width: img.width,
           height: img.height,
@@ -154,8 +238,10 @@ async function getMediaMetadata(file, filename) {
         });
       };
 
-      img.onerror = (error) => {
-        reject(error);
+      img.onerror = () => {
+        URL.revokeObjectURL(img.src);
+        console.error(`Не удалось загрузить метаданные для изображения: ${filename}`);
+        resolve(mediaMetadata);
       };
 
       img.src = URL.createObjectURL(file);
@@ -185,9 +271,15 @@ function isImageFile(filename) {
 
 // Выбор и отображение медиафайла
 async function selectMedia(index) {
+  if (index < 0 || index >= mediaFiles.length) return;
+  
   currentMediaFile = mediaFiles[index];
   const file = await currentMediaFile.handle.getFile();
   const url = URL.createObjectURL(file);
+
+  // Отключаем предыдущий источник, если он есть, чтобы освободить память
+  if (videoPlayer.src) URL.revokeObjectURL(videoPlayer.src);
+  if (imageViewer.src) URL.revokeObjectURL(imageViewer.src);
 
   if (currentMediaFile.type === 'video') {
     videoPlayer.style.display = 'block';
@@ -195,14 +287,14 @@ async function selectMedia(index) {
     videoPlayer.src = url;
 
     videoPlayer.addEventListener('loadeddata', () => {
-      // Небольшая задержка, чтобы убедиться, что размеры videoPlayer обновились
       setTimeout(() => {
         resizeCanvasToMedia();
         redrawAllRegions();
       }, 100);
     }, { once: true });
 
-    videoPlayer.play();
+    videoPlayer.play().catch(e => console.error("Ошибка воспроизведения видео:", e));
+
   } else if (currentMediaFile.type === 'image') {
     videoPlayer.style.display = 'none';
     imageViewer.style.display = 'block';
@@ -216,26 +308,30 @@ async function selectMedia(index) {
     console.error('Неизвестный тип медиафайла');
   }
 
-  clearComments(); // Очистка комментариев
-  await loadComments(); // Загрузка и отображение комментариев
-  redrawAllRegions(); // Перерисовка всех регионов для нового файла
-  updateSelectedMedia(index);
+  clearComments();
+  await loadComments();
+  redrawAllRegions();
+  updateSelectedMediaUI(index);
 }
 
+
 // Обновление выделенного элемента в списке
-function updateSelectedMedia(index) {
-  const items = document.querySelectorAll('#mediaList .media-item');
-  items.forEach((item, i) => {
-    item.classList.toggle('selected', i === index);
-  });
+function updateSelectedMediaUI(index) {
+    const items = document.querySelectorAll('#mediaList .media-item');
+    items.forEach((item, i) => {
+        const itemFilename = item.dataset.filename;
+        const selectedFilename = mediaFiles[index]?.name;
+        item.classList.toggle('selected', itemFilename === selectedFilename);
+    });
 }
+
 
 /**
  * Изменяет размер canvas в соответствии с размером отображаемого медиа.
  */
 function resizeCanvasToMedia() {
   const mediaElement = currentMediaFile.type === 'video' ? videoPlayer : imageViewer;
-  if (mediaElement) {
+  if (mediaElement && mediaElement.offsetParent) { // Проверяем, видим ли элемент
     commentCanvas.width = mediaElement.clientWidth;
     commentCanvas.height = mediaElement.clientHeight;
     commentCanvas.style.top = `${mediaElement.offsetTop}px`;
@@ -243,11 +339,15 @@ function resizeCanvasToMedia() {
   }
 }
 
+
 // Перерисовываем canvas при изменении размера окна
 window.addEventListener('resize', () => {
     if (currentMediaFile) {
-        resizeCanvasToMedia();
-        redrawAllRegions();
+        // Используем requestAnimationFrame для более плавного ресайза
+        requestAnimationFrame(() => {
+            resizeCanvasToMedia();
+            redrawAllRegions();
+        });
     }
 });
 
@@ -256,13 +356,12 @@ mediaContainer = document.querySelector('.media-container');
 
 // Обработчик для подсветки комментария при наведении на его область
 mediaContainer.addEventListener('mousemove', (e) => {
-    // Не выполняем, если мы в режиме рисования или нет открытого файла
     if (isDrawingMode || !currentMediaFile) return;
 
     const rect = commentCanvas.getBoundingClientRect();
-    // Координаты мыши относительно элемента canvas
     const mouseX = e.clientX - rect.left;
     const mouseY = e.clientY - rect.top;
+    
     // Применяем обратное преобразование, чтобы получить координаты на масштабированном canvas
     const transformedX = (mouseX - originX) / scale;
     const transformedY = (mouseY - originY) / scale;
@@ -270,21 +369,17 @@ mediaContainer.addEventListener('mousemove', (e) => {
     const comments = commentsData[currentMediaFile.name]?.comments || [];
     let foundCommentId = null;
 
-    // Ищем комментарий, в область которого попадает курсор
     for (const comment of comments) {
         if (comment.region && isPointInRegion(transformedX, transformedY, comment.region)) {
             foundCommentId = comment.id;
-            break; // Нашли первый, выходим
+            break;
         }
     }
 
-    // Если мышь над новой областью или ушла из старой
     if (foundCommentId !== currentlyHoveredCommentId) {
-        // Убираем старую подсветку
         if (currentlyHoveredCommentId) {
             highlightRegion(currentlyHoveredCommentId, false);
         }
-        // Добавляем новую подсветку
         if (foundCommentId) {
             highlightRegion(foundCommentId, true);
         }
@@ -299,42 +394,55 @@ commentCanvas.addEventListener('mousedown', (e) => {
   if (!isDrawingMode) return;
   isDrawing = true;
   const rect = commentCanvas.getBoundingClientRect();
-  startX = e.clientX - rect.left;
-  startY = e.clientY - rect.top;
-  clearTempRegion(); // Очищаем предыдущую временную область
+  // Применяем обратное преобразование к координатам начала
+  startX = (e.clientX - rect.left - originX) / scale;
+  startY = (e.clientY - rect.top - originY) / scale;
+  
+  clearTempRegion();
 });
+
 
 commentCanvas.addEventListener('mousemove', (e) => {
   if (!isDrawing || !isDrawingMode) return;
   const rect = commentCanvas.getBoundingClientRect();
-  const currentX = e.clientX - rect.left;
-  const currentY = e.clientY - rect.top;
+  const currentX = (e.clientX - rect.left - originX) / scale;
+  const currentY = (e.clientY - rect.top - originY) / scale;
 
   const width = currentX - startX;
   const height = currentY - startY;
 
   clearTempRegion();
+  ctx.save();
   ctx.strokeStyle = '#ff0032';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2 / scale; // Корректируем толщину линии с учетом масштаба
   ctx.strokeRect(startX, startY, width, height);
+  ctx.restore();
 });
+
 
 commentCanvas.addEventListener('mouseup', (e) => {
   if (!isDrawingMode) return;
   isDrawing = false;
   const rect = commentCanvas.getBoundingClientRect();
-  const endX = e.clientX - rect.left;
-  const endY = e.clientY - rect.top;
+  const endX = (e.clientX - rect.left - originX) / scale;
+  const endY = (e.clientY - rect.top - originY) / scale;
 
-  // Сохраняем относительные координаты
+  // Сохраняем относительные координаты, не зависящие от текущего масштаба и положения
+  const canvasWidth = commentCanvas.width / scale;
+  const canvasHeight = commentCanvas.height / scale;
+
   currentRegion = {
-    x: Math.min(startX, endX) / commentCanvas.width,
-    y: Math.min(startY, endY) / commentCanvas.height,
-    width: Math.abs(endX - startX) / commentCanvas.width,
-    height: Math.abs(endY - startY) / commentCanvas.height
+    x: Math.min(startX, endX) / canvasWidth,
+    y: Math.min(startY, endY) / canvasHeight,
+    width: Math.abs(endX - startX) / canvasWidth,
+    height: Math.abs(endY - startY) / canvasHeight
   };
 
-  commentInput.focus(); // Фокусируемся на вводе комментария
+  commentInput.focus();
+  isDrawingMode = false;
+  drawRegionButton.classList.remove('active');
+  commentCanvas.style.pointerEvents = 'none';
+  redrawAllRegions(); // Перерисовываем все, чтобы показать новый регион в постоянном стиле
 });
 
 /**
@@ -349,12 +457,17 @@ function clearTempRegion() {
  * Перерисовывает все сохраненные регионы для текущего медиафайла.
  */
 function redrawAllRegions() {
+    // Очищаем canvas с учетом текущей трансформации
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, commentCanvas.width, commentCanvas.height);
+    ctx.restore();
+
     if (!commentsData[currentMediaFile?.name]?.comments) return;
 
     commentsData[currentMediaFile.name].comments.forEach(comment => {
         if (comment.region) {
-            drawRegion(comment.region, comment.color);
+            drawRegion(comment.region, comment.color, comment.id === currentlyHoveredCommentId);
         }
     });
 }
@@ -366,23 +479,22 @@ function redrawAllRegions() {
  * @param {boolean} isHighlighted - Если true, область будет выделена.
  */
 function drawRegion(region, color, isHighlighted = false) {
-    ctx.save(); // Сохраняем текущее состояние контекста
+    ctx.save();
 
-    const { x, y, width, height } = region;
-    const absX = x * commentCanvas.width;
-    const absY = y * commentCanvas.height;
-    const absWidth = width * commentCanvas.width;
-    const absHeight = height * commentCanvas.height;
-    const cornerRadius = 10;
+    const canvasWidth = commentCanvas.width / scale;
+    const canvasHeight = commentCanvas.height / scale;
+
+    const absX = region.x * canvasWidth;
+    const absY = region.y * canvasHeight;
+    const absWidth = region.width * canvasWidth;
+    const absHeight = region.height * canvasHeight;
+    const cornerRadius = 10 / scale; // Масштабируем радиус
 
     ctx.strokeStyle = color;
-    ctx.lineWidth = isHighlighted ? 4 : 2;
+    ctx.lineWidth = (isHighlighted ? 4 : 2) / scale; // Масштабируем толщину линии
     ctx.globalAlpha = isHighlighted ? 1.0 : 0.7;
+    ctx.setLineDash(isHighlighted ? [] : [10 / scale, 5 / scale]);
 
-    // Устанавливаем пунктирную линию
-    ctx.setLineDash(isHighlighted ? [] : [10, 5]); // Сплошная при подсветке, пунктирная в обычном состоянии
-
-    // Рисуем прямоугольник со скругленными углами
     ctx.beginPath();
     ctx.moveTo(absX + cornerRadius, absY);
     ctx.arcTo(absX + absWidth, absY, absX + absWidth, absY + absHeight, cornerRadius);
@@ -392,8 +504,9 @@ function drawRegion(region, color, isHighlighted = false) {
     ctx.closePath();
     ctx.stroke();
 
-    ctx.restore(); // Восстанавливаем состояние (убираем setLineDash и др.)
+    ctx.restore();
 }
+
 
 /**
  * Подсвечивает регион, связанный с комментарием.
@@ -401,29 +514,31 @@ function drawRegion(region, color, isHighlighted = false) {
  * @param {boolean} highlight - Включить или выключить подсветку.
  */
 function highlightRegion(commentId, highlight) {
-    redrawAllRegions(); // Перерисовываем все регионы в их обычном состоянии
-    const comment = commentsData[currentMediaFile.name].comments.find(c => c.id === commentId);
-    if (comment && comment.region) {
-        drawRegion(comment.region, comment.color, highlight);
-    }
+    currentlyHoveredCommentId = highlight ? commentId : null;
+    redrawAllRegions(); // Перерисовываем все регионы
+    
     const commentElement = document.querySelector(`.comment[data-comment-id="${commentId}"]`);
     if (commentElement) {
         commentElement.classList.toggle('highlighted', highlight);
     }
 }
 
+
 /**
  * Проверяет, находится ли точка (x, y) внутри заданной области.
- * @param {number} x - Координата X точки.
- * @param {number} y - Координата Y точки.
+ * @param {number} x - Координата X точки (уже в системе координат canvas).
+ * @param {number} y - Координата Y точки (уже в системе координат canvas).
  * @param {object} region - Объект области {x, y, width, height}.
  * @returns {boolean}
  */
 function isPointInRegion(x, y, region) {
-    const absX = region.x * commentCanvas.width;
-    const absY = region.y * commentCanvas.height;
-    const absWidth = region.width * commentCanvas.width;
-    const absHeight = region.height * commentCanvas.height;
+    const canvasWidth = commentCanvas.width / scale;
+    const canvasHeight = commentCanvas.height / scale;
+
+    const absX = region.x * canvasWidth;
+    const absY = region.y * canvasHeight;
+    const absWidth = region.width * canvasWidth;
+    const absHeight = region.height * canvasHeight;
 
     return x >= absX && x <= absX + absWidth && y >= absY && y <= absY + absHeight;
 }
