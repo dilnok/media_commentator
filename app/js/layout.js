@@ -121,6 +121,8 @@ function updateViewLayout() {
   document.querySelector('.sidebar').inert = overlay;
   quickName.hidden = !overlay || !!validName(profileName());
   quickName.value = commenterNameInput.value;
+  updateFileNavigation();
+  updatePlayerControls();
   applySplit();
   resetTransform();
   resizeCanvasToMedia();

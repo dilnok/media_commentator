@@ -320,6 +320,47 @@ button svg {
 .controls button:hover, .toolbar select:hover { background:#3a3b42; }
 .toolbar select { background:#2b2c31; color-scheme:dark; padding:0 3px; }
 .toolbar select option { background:#27282d; }
+#fileNav {
+  display:flex;
+  align-items:center;
+  gap:3px;
+  flex:1 1 220px;
+  min-width:0;
+  max-width:540px;
+  margin-inline:auto;
+}
+#filePicker {
+  flex:1;
+  min-width:0;
+  padding-inline:9px;
+  background:#343640;
+  text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums;
+}
+#filePicker:hover, #fileNav button:enabled:hover { background:#434651; }
+#fileNav button:disabled { opacity:.3; }
+#switchDialog {
+  width:min(390px,92vw);
+  color:#fff;
+  background:#242530;
+  padding:22px;
+  border:1px solid #ffffff24;
+  border-radius:12px;
+  box-shadow:0 12px 40px #0005;
+}
+#switchDialog::backdrop { background:#0008; }
+#switchDialog strong { font-size:16px; }
+#switchTarget { color:#c8ccda; overflow-wrap:anywhere; margin:10px 0 22px; }
+#switchDialog form div { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+#switchDialog button { background:#3c3e4b; padding:8px 12px; border-radius:6px; }
+#switchDialog button[value=discard] { background:var(--primary-color); }
+#switchDialog button:hover { filter:brightness(1.12); }
+@container (max-width:1080px) {
+  #transport:not([hidden]) + #fileNav { order:-1; flex-basis:100%; max-width:none; }
+}
+@container (max-width:560px) {
+  #fileNav { order:-1; flex-basis:100%; max-width:none; }
+}
 #playIcon { fill:currentColor; }
 #play { background:#fafafa; color:#212226; }
 #zoomInButton, #zoomOutButton { font-size:18px; }

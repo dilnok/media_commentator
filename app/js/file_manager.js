@@ -53,6 +53,7 @@ async function loadFolder(folder, refresh = false, key = refresh ? folderStorage
     if (!previous) mediaList.parentElement.scrollTop = 0;
   } else {
     clearDraft();
+    setExpanded(false);
     resetMedia();
     renderComments();
     filterFiles();
@@ -87,16 +88,23 @@ function createMediaListItem(media) {
     event.stopPropagation();
     persist(() => reviewStore.complete(media.name, !commentsData[media.name]?.completed));
   });
-  li.addEventListener('click', () => {
-    if (loadingFolder || saving || rangeDrag) return;
-    if (currentMediaFile === media && mediaReady) {
-      if (media.openStamp !== knownFiles.get(media.name)) openReplacement();
-      return;
-    }
-    if (currentMediaFile !== media && !allowDiscard()) return;
-    selectMedia(media, currentMediaFile === media);
-  });
+  li.addEventListener('click', () => chooseMedia(media));
   return li;
+}
+
+function chooseMedia(media, discard = false) {
+  if (!media || loadingFolder || saving || rangeDrag || stroke || pan) return;
+  if (currentMediaFile === media && mediaReady) {
+    if (media.openStamp !== knownFiles.get(media.name)) openReplacement();
+    return;
+  }
+  if (!discard && currentMediaFile !== media && hasDraft()) {
+    if (overlayActive()) return confirmFileSwitch(media);
+    if (!allowDiscard()) return;
+  }
+  const pause = overlayActive() && (!isVideo() || videoPlayer.paused);
+  selectMedia(media, currentMediaFile === media, pause ? 0 : null);
+  media.item.scrollIntoView({block:'nearest'});
 }
 
 function updateListState() {

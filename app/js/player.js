@@ -105,7 +105,6 @@ function measureFPS() {
 
 function hidePlayer() {
   cancelAnimationFrame(animationId);
-  setExpanded(false);
   cancelRangeDrag();
   if (frameCallback !== null) videoPlayer.cancelVideoFrameCallback(frameCallback);
   frameCallback = null;
@@ -155,6 +154,73 @@ videoPlayer.addEventListener('volumechange',()=> {
   byId('mute').setAttribute('aria-pressed',String(muted));
 });
 
+// В T и F боковая панель скрыта. Сохраняем её сортировку и активные фильтры.
+const fileNav = byId('fileNav');
+const filePicker = byId('filePicker');
+const prevFile = byId('prevFile');
+const nextFile = byId('nextFile');
+let navigationFiles = [];
+const switchDialog = byId('switchDialog');
+
+// Системный confirm в Edge закрывает полноэкранный просмотр даже при отмене.
+function confirmFileSwitch(media) {
+  if (switchDialog.open) return;
+  const source = currentMediaFile;
+  byId('switchTarget').textContent = media.name;
+  switchDialog.returnValue = 'stay';
+  switchDialog.addEventListener('close',()=>{
+    if (switchDialog.returnValue === 'discard' && source === currentMediaFile && mediaFiles.includes(media)) {
+      chooseMedia(media,true);
+    }
+  },{once:true});
+  switchDialog.showModal();
+}
+switchDialog.addEventListener('keydown',event=>event.stopPropagation());
+
+function updateFileNavigation() {
+  fileNav.hidden = !overlayActive() || !currentMediaFile;
+  if (fileNav.hidden) {
+    navigationFiles = [];
+    filePicker.replaceChildren();
+    return;
+  }
+  // Если фильтр перестал включать открытый файл, оставляем его до перехода.
+  const files = mediaFiles.filter(file => !file.item.hidden || file === currentMediaFile);
+  if (files.length !== navigationFiles.length || files.some((file,i)=>file !== navigationFiles[i])) {
+    navigationFiles = files;
+    filePicker.replaceChildren(...files.map((file,i)=>
+      new Option((i+1) + ' / ' + files.length + ' · ' + file.name, file.name)));
+  }
+  filePicker.value = currentMediaFile.name;
+  filePicker.title = currentMediaFile.name;
+  updatePlayerControls();
+}
+
+function updatePlayerControls() {
+  const navigating = overlayActive() && !!currentMediaFile;
+  // При ошибке чтения остаются доступны соседние файлы и выход из T и F.
+  toolbar.hidden = !navigating && !mediaReady && changes.hidden;
+  toolbar.querySelector('.controls').hidden = !navigating && !mediaReady;
+  const index = filePicker.selectedIndex;
+  const busy = saving || loadingFolder;
+  filePicker.disabled = busy || navigationFiles.length < 2;
+  prevFile.disabled = busy || index <= 0;
+  nextFile.disabled = busy || index < 0 || index >= navigationFiles.length-1;
+}
+
+function stepFile(direction) {
+  if (!fileNav.hidden) chooseMedia(navigationFiles[filePicker.selectedIndex + direction]);
+}
+prevFile.addEventListener('click',()=>stepFile(-1));
+nextFile.addEventListener('click',()=>stepFile(1));
+filePicker.addEventListener('change',()=>{
+  const target = navigationFiles[filePicker.selectedIndex];
+  filePicker.blur();
+  // При отмене перехода в списке остаётся имя открытого файла.
+  filePicker.value = currentMediaFile.name;
+  chooseMedia(target);
+});
+
 // Режим вкладки не меняет системное состояние браузера.
 function setExpanded(expanded) {
   const button = byId('expandTab');
@@ -191,14 +257,16 @@ toolbar.addEventListener('click', e => {
 });
 for (const select of [rate,fps]) select.addEventListener('change',()=>select.blur());
 document.addEventListener('keydown', event => {
-  if (rangeDrag || !mediaReady || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
+  if (rangeDrag || (!mediaReady && !overlayActive()) || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.closest('input,textarea,select,[contenteditable=true]') ||
       (event.code === 'Space' && event.target.closest('button'))) return;
-  if (event.code === 'KeyT') {
+  if (overlayActive() && (event.code === 'PageUp' || event.code === 'PageDown')) {
+    if (!event.repeat) stepFile(event.code === 'PageUp' ? -1 : 1);
+  } else if (event.code === 'KeyT') {
     if (!event.repeat && !document.fullscreenElement) setExpanded(!viewer.classList.contains('expanded'));
   } else if (event.code === 'KeyF') {
     if (!event.repeat) fullscreen();
-  } else if (isVideo()) {
+  } else if (mediaReady && isVideo()) {
     switch(event.code) {
       case 'Space': if (!event.repeat) togglePlayback(); break;
       case 'KeyM': if (!event.repeat) toggleMute(); break;

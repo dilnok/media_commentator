@@ -47,6 +47,7 @@ function filterFiles() {
     if (!media.item.hidden) visible++;
   }
   byId('noMatch').hidden = !mediaFiles.length || visible > 0;
+  updateFileNavigation();
 }
 function applyFileFilters() {
   if (updatedOnly) setUpdatedOnly(false);
@@ -66,7 +67,7 @@ function trackFile(media,file) {
     replacedNames.add(media.name);
     markReplacement(media);
     updateReplacementSummary();
-    if (updatedOnly) media.item.hidden = false;
+    if (updatedOnly) filterFiles();
     if (currentMediaFile === media) showReplacement();
     return true;
   }
@@ -115,8 +116,7 @@ function showReplacement() {
   byId('currentTitle').textContent = media?.name || '';
   byId('currentTitle').title = media?.name || '';
   changes.hidden = !media || media.changed.hidden;
-  toolbar.hidden = !mediaReady && changes.hidden;
-  toolbar.querySelector('.controls').hidden = !mediaReady;
+  updatePlayerControls();
   if (changes.hidden) return;
   const alreadyOpen = media.openStamp === knownFiles.get(media.name);
   changes.firstElementChild.textContent = alreadyOpen

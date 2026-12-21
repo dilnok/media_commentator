@@ -19,6 +19,7 @@ function message(text, error = false) {
 
 function updateControls() {
   const busy = saving || loadingFolder;
+  updatePlayerControls();
   commentInput.disabled = sendCommentButton.disabled = busy || !currentMediaFile;
   for (const button of document.querySelectorAll('#annotationBar button, #annotationBar input, #annotationBar select, #cancelReply, .reply-button')) {
     button.disabled = commentInput.disabled || !mediaReady;
@@ -39,8 +40,12 @@ function clearDraft() {
   message('');
 }
 
+function hasDraft() {
+  return !!(commentInput.value || currentRegion);
+}
+
 function allowDiscard() {
-  return !(commentInput.value || currentRegion) || confirm('Удалить черновик и продолжить?');
+  return !hasDraft() || confirm('Удалить черновик и продолжить?');
 }
 
 async function persist(change, sent = false) {
