@@ -19,7 +19,8 @@ function overlayActive() {
 function splitBounds() {
   const height = viewer.clientHeight;
   const min = toolbar.offsetHeight + 84;
-  const max = Math.max(0,height - splitter.offsetHeight - composer.offsetHeight - 48);
+  const header = document.querySelector('.discussion-header').offsetHeight;
+  const max = Math.max(0,height - splitter.offsetHeight - header - composer.offsetHeight - 48);
   return {height,min:Math.min(min,max),max};
 }
 

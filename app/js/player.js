@@ -25,12 +25,8 @@ function jumpTo(comment) {
   if (!mediaReady || !timed(comment)) return;
   seekTo(comment.time);
   if (comment.region) resetTransform();
-  const index = commentsData[currentMediaFile.name].comments.indexOf(comment);
-  const item = commentsList.children[index];
-  if (!item) return;
-  commentsList.scrollTop += item.getBoundingClientRect().top - commentsList.getBoundingClientRect().top - (commentsList.clientHeight - item.offsetHeight)/2;
+  scrollToNote(comment);
   highlight(comment);
-  item.animate([{background:'#ffbdce'},{background:'transparent'}],{duration:900});
 }
 
 function syncPlayback(continuous = false) {

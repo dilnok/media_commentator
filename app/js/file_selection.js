@@ -48,10 +48,12 @@ selectFolderButton.addEventListener('click', () => navigate(async () => {
   if (!allowDiscard()) return;
   if (!window.showDirectoryPicker) throw Error('Откройте программу в Chrome или Edge на компьютере.');
   const folder = await window.showDirectoryPicker({mode:'readwrite'});
-  await loadFolder(folder);
+  let key = null;
+  try { key = await folderKey(folder); } catch (error) { console.warn(error); }
+  await loadFolder(folder,false,key);
   hidePermission();
   try {
-    const key = await folderKey(folder);
+    if (!key) throw Error('Нет ключа папки');
     activeHash = '#folder=' + encodeURIComponent(key);
     history.pushState(null, '', activeHash);
   } catch {
@@ -78,7 +80,7 @@ function initializeFromUrl() {
     const folder = await getFolderHandle(key);
     if (!folder) throw Error('Выберите «' + key + '» вручную.');
     if (await folder.queryPermission({mode:'readwrite'}) === 'granted') {
-      await loadFolder(folder);
+      await loadFolder(folder,false,key);
       activeHash = hash;
     } else {
       pendingFolderHandle = folder;
@@ -95,7 +97,7 @@ grantPermissionButton.addEventListener('click', () => navigate(async () => {
     hidePermission();
     throw Error('Доступ запрещён. Выберите папку вручную.');
   }
-  await loadFolder(folder);
+  await loadFolder(folder,false,decodeURIComponent(location.hash.slice(8)));
   activeHash = location.hash;
   hidePermission();
 }));

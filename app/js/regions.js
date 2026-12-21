@@ -3,6 +3,33 @@
 let stroke = null;
 let tool = null;
 const shapeHistory = [];
+const redoHistory = [];
+let otherShapes = [];
+const weight = byId('lineWeight');
+function snapshot() { return {region:currentRegion,others:otherShapes,range:draftRange}; }
+function rememberShape() {
+  shapeHistory.push(snapshot());
+  if (shapeHistory.length>30) shapeHistory.shift();
+  redoHistory.length = 0;
+}
+function restoreShape(from,to) {
+  if (!from.length || stroke || saving) return;
+  to.push(snapshot());
+  const previous = from.pop();
+  currentRegion = previous.region;
+  otherShapes = previous.others;
+  if (currentRegion && !draftRange && previous.range && rangeMode && isVideo()) {
+    draftRange = previous.range;
+    if (!inRange(draftRange)) seekTo(draftRange.time);
+  }
+  releaseAutoRange();
+  selectTool(currentRegion?.kind === 'pen' && tool === 'pen' ? 'pen' : null);
+  redrawAllRegions();
+}
+function savedShapes(comment) {
+  const valid = r => r && ['x','y','width','height'].every(k=>Number.isFinite(r[k]));
+  return [comment.region,...(Array.isArray(comment.extraRegions) ? comment.extraRegions : [])].filter(valid);
+}
 const tools = document.querySelectorAll('[data-tool]');
 const clamp = (x, min=0, max=1) => Math.max(min, Math.min(max,x));
 const point = (x,y) => ({x:clamp(x),y:clamp(y)});
@@ -68,6 +95,8 @@ function selectTool(next) {
   }
   byId('removeShape').hidden = !(tool || currentRegion);
   byId('undoShape').hidden = !shapeHistory.length;
+  byId('redoShape').hidden = !redoHistory.length;
+  if (currentRegion && !next) weight.value = String(currentRegion.weight || 2);
   byId('drawHint').textContent = tool === 'pen' && currentRegion?.kind === 'pen'
     ? 'Добавьте штрих · Esc — закончить рисунок' : tool ? 'Проведите по кадру · Esc — отменить' :
     currentRegion ? 'Тяните за рисунок или его узлы · Esc — убрать' : 'Shift + перетаскивание — рамка';
@@ -81,6 +110,8 @@ function cancelStroke() {
 
 function clearShape() {
   shapeHistory.length = 0;
+  redoHistory.length = 0;
+  otherShapes = [];
   currentRegion = null;
   selectTool(null);
   cancelStroke();
@@ -96,20 +127,31 @@ for (const button of tools) {
     button.blur();
   });
 }
-byId('removeShape').addEventListener('click',clearShape);
-byId('undoShape').addEventListener('click', () => {
-  if (!shapeHistory.length || stroke) return;
-  const previous = shapeHistory.pop();
-  currentRegion = previous.region;
+function removeSelectedShape() {
+  if (saving || stroke) return;
+  if (currentRegion) {
+    rememberShape();
+    currentRegion = otherShapes.at(-1) || null;
+    otherShapes = otherShapes.slice(0,-1);
+  }
+  selectTool(null);
   releaseAutoRange();
-  selectTool(currentRegion?.kind === 'pen' && tool === 'pen' ? 'pen' : null);
-  syncDraftTime();
+  redrawAllRegions();
+}
+byId('removeShape').addEventListener('click',removeSelectedShape);
+byId('undoShape').addEventListener('click',()=>restoreShape(shapeHistory,redoHistory));
+byId('redoShape').addEventListener('click',()=>restoreShape(redoHistory,shapeHistory));
+weight.addEventListener('change',()=>{
+  if (!currentRegion || stroke || (tool && tool!=='pen')) return;
+  rememberShape();
+  currentRegion = {...currentRegion,weight:Number(weight.value)};
+  selectTool(tool);
   redrawAllRegions();
 });
 document.addEventListener('keydown',event => {
   if (event.defaultPrevented || event.key !== 'Escape' || saving || document.fullscreenElement) return;
   if (stroke || tool) { selectTool(null); cancelStroke(); }
-  else if (currentRegion) clearShape();
+  else if (currentRegion) removeSelectedShape();
 });
 
 function handles(region) {
@@ -136,10 +178,13 @@ function draftVisible() {
 function actionAt(p,shift) {
   if (shift || tool) return {type:shift ? 'box' : tool, cursor:'crosshair'};
   if (!draftVisible()) return null;
-  const i = handles(currentRegion).findIndex(handle => distance(handle,p) <= 9);
-  if (i !== -1) return {type:'resize',i,cursor:currentRegion.kind === 'arrow' ? 'crosshair' : i%2 ? 'nesw-resize' : 'nwse-resize'};
-  if (contains(currentRegion,p,4)) return {type:'move',cursor:'move'};
-  return null;
+  const candidates = [currentRegion,...otherShapes.slice().reverse()];
+  for (const shape of candidates) {
+    const i = handles(shape).findIndex(handle => distance(handle,p) <= 9);
+    if (i !== -1) return {type:'resize',source:shape,i,cursor:shape.kind === 'arrow' ? 'crosshair' : i%2 ? 'nesw-resize' : 'nwse-resize'};
+  }
+  const source = candidates.find(shape=>contains(shape,p,4));
+  return source ? {type:'move',source,cursor:'move'} : null;
 }
 
 function changedShape(p) {
@@ -158,6 +203,7 @@ function changedShape(p) {
     if (distance(points[points.length-1],p) >= 1.5) points.push(p);
     return pen(points,stroke.base);
   }
+  if (type === 'ellipse') return {...rectangle(start,p),kind:'ellipse'};
   return rectangle(start,p);
 }
 
@@ -172,7 +218,7 @@ mediaContainer.addEventListener('pointerdown', event => {
   const base = action.type === 'pen' && draftVisible() && currentRegion.kind === 'pen' ? currentRegion : null;
   if (isVideo()) videoPlayer.pause();
   highlight(null);
-  stroke = {...action,id:event.pointerId,start:p,source:currentRegion,points:[p],base};
+  stroke = {...action,id:event.pointerId,start:p,points:[p],base};
 });
 
 mediaContainer.addEventListener('pointermove', event => {
@@ -181,6 +227,7 @@ mediaContainer.addEventListener('pointermove', event => {
   if (stroke) {
     if (event.pointerId === stroke.id) {
       stroke.region = changedShape(point(p.x,p.y));
+      stroke.region.weight = stroke.source?.weight || Number(weight.value);
       redrawAllRegions();
     }
     return;
@@ -188,22 +235,27 @@ mediaContainer.addEventListener('pointermove', event => {
   const action = actionAt(p,event.shiftKey);
   mediaContainer.style.cursor = action?.cursor || 'grab';
   const list = commentsData[currentMediaFile.name]?.comments ?? [];
-  highlight(action ? null : list.find(c => c.region && regionVisible(c) && contains(c.region,p,3)) ?? null);
+  highlight(action ? null : list.find(c => c.region && regionVisible(c) &&
+    savedShapes(c).some(shape=>contains(shape,p,3))) ?? null);
 });
 
 mediaContainer.addEventListener('pointerup', event => {
   if (stroke?.id !== event.pointerId) return;
   const p = relativePoint(event);
   const region = changedShape(point(p.x,p.y));
-  const {type,points} = stroke;
+  const {type,points,source,base} = stroke;
   stroke = null;
   if (type === 'pen' && points.length < 2) { redrawAllRegions(); return; }
   const w = region.width*commentCanvas.width*scale;
   const h = region.height*commentCanvas.height*scale;
-  if (region.kind ? Math.max(w,h)>5 : Math.min(w,h)>4) {
-    shapeHistory.push({region:currentRegion});
-    if (shapeHistory.length > 30) shapeHistory.shift();
+  if (source || (['arrow','pen'].includes(region.kind) ? Math.max(w,h)>5 : Math.min(w,h)>4)) {
+    if (type === 'resize' && Math.max(w,h)<4) return redrawAllRegions();
+    rememberShape();
+    if (currentRegion && draftVisible()) {
+      otherShapes = [...otherShapes,currentRegion].filter(shape=>shape !== (source || base));
+    } else otherShapes = [];
     pinDraft(true);
+    region.weight = source?.weight || Number(weight.value);
     currentRegion = region;
     selectTool(type === 'pen' ? 'pen' : null);
     commentInput.focus({preventScroll:true});
@@ -218,10 +270,8 @@ mediaContainer.addEventListener('pointerleave', () => highlight(null));
 function highlight(comment) {
   if (hovered === comment) return;
   hovered = comment;
-  const list = commentsData[currentMediaFile?.name]?.comments ?? [];
-  const index = list.indexOf(comment);
   commentsList.querySelector('.highlighted')?.classList.remove('highlighted');
-  commentsList.children[index]?.classList.add('highlighted');
+  commentItems.get(comment)?.classList.add('highlighted');
   redrawAllRegions();
 }
 
@@ -230,7 +280,8 @@ function drawShape(r,color,active,draft=false) {
   const x = r.x*w, y = r.y*h, width = r.width*w, height = r.height*h;
   ctx.save();
   ctx.strokeStyle = color;
-  ctx.lineWidth = (active ? 3 : 2)/scale;
+  const sizePx = [2,4,6].includes(r.weight) ? r.weight : 2;
+  ctx.lineWidth = (sizePx + (active ? 1 : 0))/scale;
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath();
   if (r.kind === 'arrow') {
@@ -243,6 +294,8 @@ function drawShape(r,color,active,draft=false) {
       ctx.moveTo(b.x*w,b.y*h);
       ctx.lineTo(b.x*w-size*Math.cos(angle+sign*.5), b.y*h-size*Math.sin(angle+sign*.5));
     }
+  } else if (r.kind === 'ellipse') {
+    ctx.ellipse(x+width/2,y+height/2,Math.abs(width/2),Math.abs(height/2),0,0,Math.PI*2);
   } else if (r.kind === 'pen' && Array.isArray(r.points)) {
     let start = true;
     for (const pair of r.points) {
@@ -281,9 +334,16 @@ function redrawAllRegions() {
   ctx.clearRect(0,0,commentCanvas.width,commentCanvas.height);
   if (!mediaReady) return;
   for (const comment of commentsData[currentMediaFile.name]?.comments ?? []) {
-    if (comment.region && regionVisible(comment)) drawShape(comment.region,comment.color,comment===hovered);
+    if (comment.region && regionVisible(comment)) {
+      for (const r of savedShapes(comment)) drawShape(r,comment.color,comment===hovered);
+    }
   }
-  const draft = stroke?.region || (draftVisible() && currentRegion);
-  if (draft) drawShape(draft,commenterColorSelect.value,true,!stroke);
+  if (draftVisible()) {
+    for (const r of [...otherShapes,currentRegion]) {
+      if (stroke?.region && (r===stroke.source || r===stroke.base)) continue;
+      drawShape(r,commenterColorSelect.value,true,!stroke && r===currentRegion);
+    }
+  }
+  if (stroke?.region) drawShape(stroke.region,commenterColorSelect.value,true);
 }
 commenterColorSelect.addEventListener('change',redrawAllRegions);

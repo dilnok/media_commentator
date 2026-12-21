@@ -4,7 +4,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Медиа Комментатор 2.6</title>
+  <title>Медиа Комментатор 2.7</title>
   <!-- Подключение CSS стилей -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -16,16 +16,32 @@
   <div class="container">
     <!-- Боковая панель -->
     <div class="sidebar">
-      <div class="folder-panel">
-        <button id="selectFolderButton" class="buttons">Выбрать папку с медиа</button>
-        <button id="refreshButton" class="buttons refresh"><span>Обновить</span></button>
-        <div id="loadingStatus" class="loading-status"></div>
-        <div id="folderWarning" role="alert"></div>
-        <ul id="mediaList"></ul>
+      <header class="brand">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ed254b"/><path d="M7 10a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-6 4v-4a3 3 0 0 1-3-3z" fill="#fff"/><path d="m14 11 6 3.5-6 3.5z" fill="#ed254b"/></svg>
+        <strong>Медиа Комментатор</strong><small>2.7</small>
+      </header>
+      <div class="folder-actions">
+        <button id="selectFolderButton" class="buttons" title="Выбрать папку с медиа"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v11zM3 11h18"/></svg><span id="folderLabel">Выбрать папку</span></button>
+        <button id="refreshButton" class="buttons refresh" aria-label="Обновить папку" title="Обновить файлы и комментарии"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/></svg></button>
       </div>
-      
+      <div class="search-bar">
+        <input id="fileQuery" type="search" placeholder="Поиск по файлам" aria-label="Поиск по файлам">
+        <select id="fileFilter" aria-label="Фильтр файлов">
+          <option value="all">Все</option><option value="open">В работе</option>
+          <option value="comments">С отзывами</option><option value="done">Готово</option>
+        </select>
+      </div>
+      <div class="status-line">
+        <span id="loadingStatus" class="loading-status">Нет файлов</span>
+        <span id="syncState" title="Проверка комментариев в открытой папке каждые 5 секунд" hidden></span>
+      </div>
+      <div id="folderWarning" role="alert"></div>
+      <div class="folder-panel">
+        <ul id="mediaList"></ul>
+        <div id="noMatch" hidden>Нет подходящих файлов</div>
+      </div>
       <div class="profile">
-        <div class="profile-header"><label for="commenterNameInput">Мой профиль</label><span>2.6</span></div>
+        <div class="profile-header"><label for="commenterNameInput">Мой профиль</label><span id="profileDot"></span></div>
         <div class="commenter-name-area">
         <input type="text" id="commenterNameInput" placeholder="Ваше имя" required>
         <select id="commenterColorSelect" aria-label="Цвет автора">
@@ -55,6 +71,7 @@
           <img id="imageViewer" style="display:none" alt="Изображение">
         </div>
         <div class="toolbar" hidden>
+          <div id="changes" hidden role="status"><span></span><button id="openReplacement">Открыть обновление</button><button id="dismissChange" aria-label="Закрыть">×</button></div>
           <div id="timeline" hidden>
             <div class="marker-window"><div id="markers"></div></div>
             <div id="draftTrack" hidden></div>
@@ -95,8 +112,14 @@
            title="Потяните для изменения высоты · Двойной щелчок — сброс"></div>
       <!-- Секция комментариев -->
       <div class="comments-section">
+        <div class="discussion-header">
+          <strong>Комментарии <span id="discussionCount">0</span></strong>
+          <button id="newReplies" hidden></button>
+          <span id="currentTitle"></span>
+        </div>
         <div id="commentsList" class="comments-list"></div>
         <div class="composer">
+          <div id="replyContext" hidden><span></span><button id="cancelReply" title="Отменить ответ" aria-label="Отменить ответ">×</button></div>
           <div id="saveStatus" role="status"></div>
           <div id="annotationBar" hidden>
             <div id="timeOptions" hidden>
@@ -108,9 +131,12 @@
             </div>
             <div class="tool-group">
               <button id="drawRegionButton" data-tool="box" title="Рамка (Shift и перетаскивание)" aria-label="Рамка"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
+              <button data-tool="ellipse" title="Эллипс" aria-label="Эллипс"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg></button>
               <button data-tool="arrow" title="Стрелка" aria-label="Стрелка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M8 4h12v12"/></svg></button>
               <button data-tool="pen" title="Карандаш" aria-label="Карандаш"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15 16 3l5 5L9 20l-7 2zM13 6l5 5"/></svg></button>
+              <select id="lineWeight" aria-label="Толщина линии" title="Толщина линии"><option value="2">2 px</option><option value="4">4 px</option><option value="6">6 px</option></select>
               <button id="undoShape" title="Отменить последнее изменение рисунка" aria-label="Отменить изменение рисунка" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12"/></svg></button>
+              <button id="redoShape" hidden title="Повторить изменение рисунка" aria-label="Повторить"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-6 6M21 10H10a6 6 0 0 0 0 12"/></svg></button>
               <button id="removeShape" title="Убрать рисунок (Esc)" aria-label="Убрать рисунок" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>
             <span id="drawHint"></span>
@@ -138,5 +164,7 @@
   <script src="js/zoom_pan.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/sidebar_resize.js"></script>
+  <script src="js/workspace.js"></script>
+  <script src="js/sync.js"></script>
 </body>
 </html>

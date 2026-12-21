@@ -38,6 +38,7 @@ function currentProfile() {
 
 function updateProfile() {
   commenterColorSelect.style.color = commenterColorSelect.value;
+  document.getElementById('profileDot').style.backgroundColor = commenterColorSelect.value;
   updateAuthorActions();
   profileStatus.classList.remove('error');
   const profile = currentProfile();

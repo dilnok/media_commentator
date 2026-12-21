@@ -19,12 +19,14 @@ const toolbar = document.querySelector('.toolbar');
 
 function isVideoFile(name) { return /\.(mp4|avi|mkv)$/i.test(name); }
 
-async function loadFolder(folder, refresh = false) {
+async function loadFolder(folder, refresh = false, key = refresh ? folderStorageKey : null) {
+  syncGeneration++;
   const store = new ReviewStore(folder);
   const files = [];
   loadingStatus.textContent = 'Анализ папки…';
-  await store.load();
-  for await (const entry of folder.values()) {
+  const entries = new Map();
+  await store.load(entries);
+  for (const entry of entries.values()) {
     if (entry.kind !== 'file') continue;
     if (!isVideoFile(entry.name) && !/\.(jpe?g|png|gif)$/i.test(entry.name)) continue;
     files.push({name:entry.name, handle:entry, type:isVideoFile(entry.name) ? 'video' : 'image'});
@@ -37,10 +39,11 @@ async function loadFolder(folder, refresh = false) {
   }
   const restore = previous && isVideo() ? videoPlayer.currentTime : 0;
   selectedFolderHandle = folder;
-  document.title = folder.name + ' · Медиа Комментатор 2.6';
+  document.title = folder.name + ' · Медиа Комментатор 2.7';
   reviewStore = store;
   commentsData = store.byMedia();
   mediaFiles = files;
+  setupWorkspace(folder,key,refresh);
   folderWarning.textContent = store.invalid.size ? 'Не удалось прочитать: ' + [...store.invalid].join(', ') +
     '. Проверьте файлы и нажмите «Обновить».' : '';
   mediaList.replaceChildren(...files.map(createMediaListItem));
@@ -53,6 +56,7 @@ async function loadFolder(folder, refresh = false) {
     clearDraft();
     resetMedia();
     renderComments();
+    filterFiles();
     emptyView.textContent = 'В этой папке нет поддерживаемых медиафайлов';
   }
   updateControls();
@@ -68,6 +72,15 @@ function createMediaListItem(media) {
     '<div class="media-info-container"><strong></strong><div class="metadata-line">' +
     '<span class="meta">Чтение…</span><span class="comment-count"></span></div></div>';
   li.querySelector('strong').textContent = media.name;
+  const icon = document.createElement('span');
+  icon.className = 'file-icon';
+  icon.innerHTML = media.type === 'video' ? '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>' :
+    '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15" cy="9" r="1"/></svg>';
+  li.prepend(icon);
+  media.changed = document.createElement('span');
+  media.changed.className = 'change-label';
+  media.changed.hidden = true;
+  li.querySelector('.media-info-container').append(media.changed);
   media.item = li;
   media.check = li.querySelector('button');
   media.count = li.querySelector('.comment-count');
@@ -76,7 +89,11 @@ function createMediaListItem(media) {
     persist(() => reviewStore.complete(media.name, !commentsData[media.name]?.completed));
   });
   li.addEventListener('click', () => {
-    if (loadingFolder || saving || rangeDrag || (currentMediaFile === media && mediaReady)) return;
+    if (loadingFolder || saving || rangeDrag) return;
+    if (currentMediaFile === media && mediaReady) {
+      if (media.openStamp !== knownFiles.get(media.name)) openReplacement();
+      return;
+    }
     if (currentMediaFile !== media && !allowDiscard()) return;
     selectMedia(media, currentMediaFile === media);
   });
@@ -86,11 +103,14 @@ function createMediaListItem(media) {
 function updateListState() {
   for (const media of mediaFiles) {
     const row = commentsData[media.name];
-    media.check.textContent = row?.completed ? '✔️' : '☐';
+    media.check.textContent = row?.completed ? '✓' : '';
+    media.check.setAttribute('aria-pressed',String(!!row?.completed));
+    media.check.setAttribute('aria-label','Выполнено · ' + media.name);
     media.item.classList.toggle('completed', !!row?.completed);
     media.item.classList.toggle('selected', media === currentMediaFile);
     media.count.textContent = row?.comments.length || '';
   }
+  filterFiles();
 }
 
 // Не открываем одновременно все тяжёлые файлы в папке.
@@ -104,6 +124,7 @@ async function loadMetadata(files) {
       try {
         const file = await media.handle.getFile();
         if (files !== mediaFiles) return;
+        trackFile(media,file);
         label.textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + await metadata(file, media.type);
       } catch {
         label.textContent = 'Не удалось прочитать данные';
@@ -150,6 +171,7 @@ function resetMedia() {
   hidePlayer();
   if (!commentInput.value && !currentRegion) message('');
   currentMediaFile = null;
+  showReplacement();
   mediaReady = false;
   hovered = null;
   videoPlayer.pause();
@@ -170,11 +192,15 @@ function resetMedia() {
   resetTransform();
 }
 
-async function selectMedia(media, keepDraft = false, restoreTime = null) {
+async function selectMedia(media, keepDraft = false, restoreTime = null, replacing = false) {
   if (!keepDraft) clearDraft();
   resetMedia();
   const version = selection;
   currentMediaFile = media;
+  if (!keepDraft) {
+    unread.delete(media.name);
+    commentsList.scrollTop = 0;
+  }
   renderComments();
   updateListState();
   updateControls();
@@ -185,7 +211,9 @@ async function selectMedia(media, keepDraft = false, restoreTime = null) {
     mediaReady = false;
     hidePlayer();
     element.style.display = 'none';
-    toolbar.hidden = commentCanvas.hidden = true;
+    commentCanvas.hidden = true;
+    media.openStamp = null;
+    showReplacement();
     emptyView.hidden = false;
     emptyView.textContent = 'Не удалось открыть «' + media.name + '». Проверьте формат и доступ к файлу.';
     updateControls();
@@ -193,13 +221,18 @@ async function selectMedia(media, keepDraft = false, restoreTime = null) {
   try {
     const file = await media.handle.getFile();
     if (selection !== version) return;
+    trackFile(media,file);
+    media.openStamp = fileStamp(file);
+    showReplacement();
     element.onerror = fail;
     element[video ? 'onloadeddata' : 'onload'] = () => {
       if (selection !== version) return;
       emptyView.hidden = true;
       element.style.display = 'block';
       mediaReady = true;
-      toolbar.hidden = commentCanvas.hidden = false;
+      commentCanvas.hidden = false;
+      if (replacing && media.openStamp === knownFiles.get(media.name)) dismissReplacement();
+      else showReplacement();
       resetTransform();
       showPlayer(restoreTime);
       resizeCanvasToMedia();

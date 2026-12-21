@@ -36,11 +36,14 @@ class ReviewStore {
     this.sources = new WeakMap();
   }
 
-  async load() {
+  async load(handles = null) {
     for await (const entry of this.folder.values()) {
+      if (handles && entry.kind === 'file') handles.set(entry.name,entry);
       if (entry.kind !== 'file' || !(entry.name === STATUS_FILE || /^comments_.*\.json$/i.test(entry.name))) continue;
       try {
-        this.documents.set(entry.name, parseDocument(entry.name, await (await entry.getFile()).text()));
+        const text = await (await entry.getFile()).text();
+        if (!text && this.pendingCreation.has(entry.name)) continue;
+        this.documents.set(entry.name, parseDocument(entry.name, text));
       } catch (error) {
         console.warn(entry.name, error);
         this.invalid.add(entry.name);
