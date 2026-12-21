@@ -2,11 +2,9 @@
 const byId = id => document.getElementById(id);
 const viewer = document.querySelector('.viewer');
 const seek = byId('seek');
-const withTime = byId('withTime');
 const fps = byId('fps');
 const volume = byId('volume');
 const rate = byId('rate');
-let draftTime = null;
 let autoFPS = 25;
 let animationId = 0;
 let frameCallback = null;
@@ -15,8 +13,6 @@ const duration = () => Number.isFinite(videoPlayer.duration) ? videoPlayer.durat
 const timed = comment => isVideo() && Number.isFinite(comment.time) && comment.time >= 0;
 const frameRate = () => Number(fps.value) || autoFPS;
 const onFrame = time => Math.abs(videoPlayer.currentTime - time) <= .51 / frameRate();
-const regionVisible = comment => !timed(comment) || (videoPlayer.paused
-  ? onFrame(comment.time) : Math.abs(videoPlayer.currentTime - comment.time) < .35);
 
 function formatTime(seconds) {
   const ms = Math.max(0, Math.round(seconds * 1000));
@@ -24,37 +20,6 @@ function formatTime(seconds) {
   return (ms >= 3600000 ? pad(Math.floor(ms/3600000)) + ':' : '') +
     pad(Math.floor(ms/60000)%60) + ':' + pad(Math.floor(ms/1000)%60) + '.' + String(ms%1000).padStart(3,'0');
 }
-
-function syncDraftTime() {
-  const time = draftTime ?? videoPlayer.currentTime;
-  byId('draftClock').textContent = withTime.checked ? 'К кадру ' + formatTime(time) : 'Ко всему видео';
-  byId('repin').hidden = !withTime.checked || draftTime === null || onFrame(time);
-}
-
-function pinDraft(force = false) {
-  if (!isVideo() || !mediaReady) return;
-  videoPlayer.pause();
-  if (withTime.checked && (force || draftTime === null)) draftTime = videoPlayer.currentTime;
-  syncDraftTime();
-}
-
-function resetDraftTime() {
-  draftTime = null;
-  withTime.checked = true;
-  syncDraftTime();
-}
-
-withTime.addEventListener('change', () => {
-  draftTime = null;
-  if (withTime.checked) pinDraft(true);
-  syncDraftTime();
-  redrawAllRegions();
-});
-byId('repin').addEventListener('click', () => { pinDraft(true); redrawAllRegions(); });
-commentInput.addEventListener('input', () => {
-  if (commentInput.value.trim()) pinDraft();
-  else if (!currentRegion) { draftTime = null; syncDraftTime(); }
-});
 
 function jumpTo(comment) {
   if (!mediaReady || !timed(comment)) return;
@@ -67,40 +32,6 @@ function jumpTo(comment) {
   highlight(comment);
   item.animate([{background:'#ffbdce'},{background:'transparent'}],{duration:900});
 }
-
-function renderMarkers() {
-  const rail = byId('markers');
-  rail.replaceChildren();
-  if (!isVideo() || !mediaReady || !duration()) return;
-  const list = (commentsData[currentMediaFile.name]?.comments ?? []).filter(timed).sort((a,b) => a.time-b.time);
-  // Соседние отметки раскладываем по рядам. При совпадении времён каждая остаётся доступна.
-  const ends = [];
-  const width = Math.max(1,rail.clientWidth);
-  for (const comment of list) {
-    const fraction = Math.min(1, comment.time/duration());
-    const pos = fraction * width;
-    let lane = ends.findIndex(end => end <= pos);
-    if (lane < 0) lane = ends.length;
-    ends[lane] = pos + 13;
-    const dot = document.createElement('button');
-    dot.className = 'marker';
-    dot.style.left = (fraction * 100) + '%';
-    dot.style.bottom = (lane * 13) + 'px';
-    dot.style.backgroundColor = comment.color;
-    dot.classList.toggle('done',comment.commentColor === '#11a900');
-    dot.title = formatTime(comment.time) + ' · ' + comment.name + ' — ' + comment.text;
-    dot.setAttribute('aria-label', dot.title);
-    dot.addEventListener('click', () => jumpTo(comment));
-    rail.append(dot);
-  }
-  rail.style.height = (Math.max(1,ends.length)*13) + 'px';
-}
-
-let previousWidth = 0;
-new ResizeObserver(([entry]) => {
-  const width = entry.contentRect.width;
-  if (previousWidth !== width) { previousWidth = width; renderMarkers(); }
-}).observe(byId('timeline'));
 
 function syncPlayback(continuous = false) {
   if (!mediaReady || !isVideo()) return;
@@ -116,7 +47,8 @@ function syncPlayback(continuous = false) {
   seek.value = current;
   seek.style.setProperty('--played', (100*current/seek.max) + '%');
   seek.setAttribute('aria-valuetext',formatTime(current));
-  byId('clock').textContent = formatTime(current) + ' / ' + formatTime(duration());
+  byId('clock').textContent = rangeDrag ? rangeLabel(rangeDrag.preview) :
+    formatTime(current) + ' / ' + formatTime(duration());
   syncDraftTime();
   if (continuous !== true || currentRegion || commentsData[currentMediaFile.name]?.comments.some(c=>c.region && timed(c))) {
     redrawAllRegions();
@@ -177,6 +109,8 @@ function measureFPS() {
 
 function hidePlayer() {
   cancelAnimationFrame(animationId);
+  setExpanded(false);
+  cancelRangeDrag();
   if (frameCallback !== null) videoPlayer.cancelVideoFrameCallback(frameCallback);
   frameCallback = null;
   byId('transport').hidden = byId('timeline').hidden = byId('annotationBar').hidden = true;
@@ -225,6 +159,27 @@ videoPlayer.addEventListener('volumechange',()=> {
   byId('mute').setAttribute('aria-pressed',String(muted));
 });
 
+// Режим вкладки не меняет системное состояние браузера.
+function setExpanded(expanded) {
+  const button = byId('expandTab');
+  if (expanded === viewer.classList.contains('expanded')) return;
+  viewer.classList.toggle('expanded',expanded);
+  document.querySelector('.sidebar').inert = expanded;
+  document.querySelector('.comments-section').inert = expanded;
+  button.setAttribute('aria-pressed',String(expanded));
+  button.textContent = expanded ? 'Свернуть' : 'На всю вкладку';
+  button.title = expanded ? 'Вернуться к комментариям (Esc)' : 'Развернуть на всю вкладку (T)';
+  resetTransform();
+  resizeCanvasToMedia();
+}
+byId('expandTab').addEventListener('click',()=>setExpanded(!viewer.classList.contains('expanded')));
+imageViewer.addEventListener('dblclick',()=>setExpanded(!viewer.classList.contains('expanded')));
+document.addEventListener('keydown',event => {
+  if (event.key !== 'Escape' || document.fullscreenElement || rangeDrag || !viewer.classList.contains('expanded')) return;
+  event.preventDefault();
+  setExpanded(false);
+});
+
 async function fullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -243,10 +198,12 @@ toolbar.addEventListener('click', e => {
 });
 for (const select of [rate,fps]) select.addEventListener('change',()=>select.blur());
 document.addEventListener('keydown', event => {
-  if (!mediaReady || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
+  if (rangeDrag || !mediaReady || event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey ||
       event.target.closest('input,textarea,select,[contenteditable=true]') ||
       (event.code === 'Space' && event.target.closest('button'))) return;
-  if (event.code === 'KeyF') {
+  if (event.code === 'KeyT') {
+    if (!event.repeat && !document.fullscreenElement) setExpanded(!viewer.classList.contains('expanded'));
+  } else if (event.code === 'KeyF') {
     if (!event.repeat) fullscreen();
   } else if (isVideo()) {
     switch(event.code) {

@@ -138,6 +138,14 @@ class ReviewStore {
       if (target.name !== actor) throw Error('Имя автора не совпадает.');
       if (action === 'delete') {
         list.splice(list.indexOf(target), 1);
+      } else if (action?.type === 'range') {
+        if (target.time !== comment.time || target.endTime !== comment.endTime) {
+          throw Error('Диапазон уже изменён. Нажмите «Обновить».');
+        }
+        if (!Number.isFinite(action.time) || !Number.isFinite(action.endTime) ||
+            action.time < 0 || action.endTime <= action.time) throw Error('Некорректный диапазон.');
+        target.time = action.time;
+        target.endTime = action.endTime;
       } else {
         target.commentColor = action;
       }

@@ -11,7 +11,7 @@ function resizeCanvasToMedia() {
   if (!mediaReady) return;
   const element = isVideo() ? videoPlayer : imageViewer;
   // Заполняем экран без растяжения и без полей внутри элемента video.
-  const full = document.fullscreenElement === viewer;
+  const full = document.fullscreenElement === viewer || viewer.classList.contains('expanded');
   const ratio = isVideo() ? element.videoWidth / element.videoHeight : element.naturalWidth / element.naturalHeight;
   element.style.width = full && ratio ? Math.min(mediaContainer.clientWidth,mediaContainer.clientHeight*ratio) + 'px' : '';
   commentCanvas.width = element.clientWidth;
@@ -84,10 +84,7 @@ function clearShape() {
   currentRegion = null;
   selectTool(null);
   cancelStroke();
-  if (!commentInput.value.trim()) {
-    draftTime = null;
-    syncDraftTime();
-  }
+  releaseAutoRange();
 }
 
 for (const button of tools) {
@@ -104,14 +101,13 @@ byId('undoShape').addEventListener('click', () => {
   if (!shapeHistory.length || stroke) return;
   const previous = shapeHistory.pop();
   currentRegion = previous.region;
-  draftTime = previous.time;
-  if (!currentRegion && !commentInput.value.trim()) draftTime = null;
+  releaseAutoRange();
   selectTool(currentRegion?.kind === 'pen' && tool === 'pen' ? 'pen' : null);
   syncDraftTime();
   redrawAllRegions();
 });
 document.addEventListener('keydown',event => {
-  if (event.key !== 'Escape' || saving || document.fullscreenElement) return;
+  if (event.defaultPrevented || event.key !== 'Escape' || saving || document.fullscreenElement) return;
   if (stroke || tool) { selectTool(null); cancelStroke(); }
   else if (currentRegion) clearShape();
 });
@@ -135,7 +131,7 @@ function contains(r,p,pad=0) {
 }
 
 function draftVisible() {
-  return currentRegion && (!isVideo() || draftTime === null || onFrame(draftTime));
+  return currentRegion && (!isVideo() || !rangeMode || !draftRange || inRange(draftRange));
 }
 function actionAt(p,shift) {
   if (shift || tool) return {type:shift ? 'box' : tool, cursor:'crosshair'};
@@ -205,12 +201,12 @@ mediaContainer.addEventListener('pointerup', event => {
   const w = region.width*commentCanvas.width*scale;
   const h = region.height*commentCanvas.height*scale;
   if (region.kind ? Math.max(w,h)>5 : Math.min(w,h)>4) {
-    shapeHistory.push({region:currentRegion,time:draftTime});
+    shapeHistory.push({region:currentRegion});
     if (shapeHistory.length > 30) shapeHistory.shift();
     pinDraft(true);
     currentRegion = region;
     selectTool(type === 'pen' ? 'pen' : null);
-    if (!document.fullscreenElement) commentInput.focus({preventScroll:true});
+    if (!document.fullscreenElement && !viewer.classList.contains('expanded')) commentInput.focus({preventScroll:true});
   }
   redrawAllRegions();
 });

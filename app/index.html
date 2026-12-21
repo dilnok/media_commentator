@@ -4,7 +4,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Медиа Комментатор 2.4</title>
+  <title>Медиа Комментатор 2.5</title>
   <!-- Подключение CSS стилей -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -25,7 +25,7 @@
       </div>
       
       <div class="profile">
-        <div class="profile-header"><label for="commenterNameInput">Мой профиль</label><span>2.4</span></div>
+        <div class="profile-header"><label for="commenterNameInput">Мой профиль</label><span>2.5</span></div>
         <div class="commenter-name-area">
         <input type="text" id="commenterNameInput" placeholder="Ваше имя" required>
         <select id="commenterColorSelect" aria-label="Цвет автора">
@@ -58,6 +58,7 @@
         <div class="toolbar" hidden>
           <div id="timeline" hidden>
             <div class="marker-window"><div id="markers"></div></div>
+            <div id="draftTrack" hidden></div>
             <input id="seek" type="range" min="0" max="1" value="0" step="any" aria-label="Позиция видео">
           </div>
           <div class="controls">
@@ -84,6 +85,7 @@
               <button id="zoom1to1Button" title="Исходный размер">1:1</button>
               <button id="zoomInButton" title="Увеличить">+</button>
               <button id="resetViewButton" title="Сбросить вид">Вписать</button>
+              <button id="expandTab" title="Развернуть на всю вкладку (T)" aria-pressed="false">На всю вкладку</button>
               <button id="fullscreen" title="Во весь экран (F)" aria-label="Во весь экран"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button>
             </div>
           </div>
@@ -95,6 +97,13 @@
         <div id="commentsList" class="comments-list"></div>
         <div id="saveStatus" role="status"></div>
         <div id="annotationBar" hidden>
+          <div id="timeOptions" hidden>
+            <div class="time-switch" role="group" aria-label="Привязка комментария">
+              <button id="rangeMode" aria-pressed="true" title="Привязать к интервалу на шкале">Диапазон</button>
+              <button id="wholeMode" aria-pressed="false" title="Оставить общий комментарий">Всё видео</button>
+            </div>
+            <button id="draftClock" title="Перейти к началу диапазона"></button>
+          </div>
           <div class="tool-group">
             <button id="drawRegionButton" data-tool="box" title="Рамка (Shift и перетаскивание)" aria-label="Рамка"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
             <button data-tool="arrow" title="Стрелка" aria-label="Стрелка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M8 4h12v12"/></svg></button>
@@ -103,10 +112,6 @@
             <button id="removeShape" title="Убрать рисунок (Esc)" aria-label="Убрать рисунок" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
           </div>
           <span id="drawHint"></span>
-          <div id="timeOptions" hidden>
-            <label title="Снимите отметку для комментария ко всему видео"><input type="checkbox" id="withTime" checked> <span id="draftClock">К кадру</span></label>
-            <button id="repin" hidden title="Привязать черновик к текущему кадру">К текущему</button>
-          </div>
         </div>
         <div class="comment-input-area">
           <textarea id="commentInput" disabled placeholder="Введите комментарий..."></textarea>
@@ -124,6 +129,7 @@
   <script src="js/comments.js"></script>
   <script src="js/user_settings.js"></script>
   <script src="js/player.js"></script>
+  <script src="js/ranges.js"></script>
   <script src="js/regions.js"></script>
   <script src="js/zoom_pan.js"></script>
   <script src="js/sidebar_resize.js"></script>

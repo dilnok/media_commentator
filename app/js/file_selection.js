@@ -11,7 +11,7 @@ function hidePermission() {
 }
 
 async function navigate(action) {
-  if (loadingFolder || saving) {
+  if (loadingFolder || saving || rangeDrag) {
     history.replaceState(null, '', location.pathname + location.search + activeHash);
     return;
   }

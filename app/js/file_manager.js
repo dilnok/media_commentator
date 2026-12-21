@@ -41,7 +41,7 @@ async function loadFolder(folder, refresh = false) {
     resetMedia();
   }
   selectedFolderHandle = folder;
-  document.title = folder.name + ' · Медиа Комментатор 2.4';
+  document.title = folder.name + ' · Медиа Комментатор 2.5';
   reviewStore = store;
   commentsData = store.byMedia();
   mediaFiles = files;
@@ -75,7 +75,7 @@ function createMediaListItem(media) {
     persist(() => reviewStore.complete(media.name, !commentsData[media.name]?.completed));
   });
   li.addEventListener('click', () => {
-    if (loadingFolder || saving || (currentMediaFile === media && mediaReady)) return;
+    if (loadingFolder || saving || rangeDrag || (currentMediaFile === media && mediaReady)) return;
     if (currentMediaFile !== media && !allowDiscard()) return;
     selectMedia(media, currentMediaFile === media);
   });

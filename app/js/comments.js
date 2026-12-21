@@ -40,7 +40,7 @@ function allowDiscard() {
 }
 
 async function persist(change, sent = false) {
-  if (saving || loadingFolder || !reviewStore) return;
+  if (saving || loadingFolder || rangeDrag || !reviewStore) return;
   saving = true;
   updateControls();
   message('Сохранение…');
@@ -51,6 +51,8 @@ async function persist(change, sent = false) {
   } catch (error) {
     const detail = error.name === 'NotAllowedError' ? 'Разрешите запись в папку.' : error.message;
     message('Не сохранено. ' + detail, true);
+    renderMarkers();
+    redrawAllRegions();
     console.error(error);
     return;
   } finally {
@@ -77,10 +79,10 @@ async function save() {
     commentColor: '#000000',
     timestamp: new Date().toISOString()
   };
-  if (stroke) return;
+  if (stroke || rangeDrag) return;
   if (isVideo() && mediaReady) {
     pinDraft();
-    if (withTime.checked) comment.time = draftTime;
+    if (rangeMode && draftRange) Object.assign(comment,draftRange);
   }
   if (currentRegion) comment.region = currentRegion;
   await persist(() => reviewStore.add(currentMediaFile.name, comment), true);
@@ -118,8 +120,8 @@ function renderComments() {
     if (timed(comment)) {
       const badge = document.createElement('button');
       badge.className = 'timecode';
-      badge.textContent = formatTime(comment.time);
-      badge.title = 'Перейти к кадру';
+      badge.textContent = rangeLabel(comment);
+      badge.title = hasRange(comment) ? 'К началу диапазона' : 'Перейти к кадру';
       badge.addEventListener('click', () => jumpTo(comment));
       content.append(badge);
     }
@@ -147,7 +149,6 @@ function renderComments() {
       button.title = title;
       button.addEventListener('click', () => {
         if (!requireName() || profileName() !== comment.name) return;
-        if (type === 'delete' && !confirm('Удалить свой комментарий?')) return;
         persist(() => reviewStore.edit(currentMediaFile.name, comment, profileName(), action));
       });
       group.append(button);
