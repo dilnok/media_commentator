@@ -73,22 +73,40 @@ function trackFile(media,file) {
 }
 
 let replacementTimer;
+let replacementFade;
 function stopReplacementTimer() {
   clearTimeout(replacementTimer);
+  replacementFade?.cancel();
+  replacementFade = null;
+}
+function fadeReplacement(manual = false) {
+  stopReplacementTimer();
+  if (changes.hidden || !currentMediaFile) return;
+  const media = currentMediaFile;
+  const animation = changes.animate([
+    {opacity:1, height:changes.offsetHeight + 'px', overflow:'hidden'},
+    {opacity:0, height:'0px', paddingBlock:'0px', overflow:'hidden'}
+  ],{duration:200,easing:'ease-out',fill:'forwards'});
+  replacementFade = animation;
+  animation.onfinish = () => {
+    if (replacementFade !== animation || currentMediaFile !== media) return;
+    stopReplacementTimer();
+    if (manual || media.openStamp === knownFiles.get(media.name)) dismissReplacement();
+    else changes.hidden = true;
+  };
 }
 function scheduleReplacementTimer() {
   stopReplacementTimer();
   if (changes.hidden || !mediaReady || document.hidden || changes.matches(':focus-within,:hover')) return;
   replacementTimer = setTimeout(()=>{
     if (document.hidden || !mediaReady || changes.hidden) return;
-    if (currentMediaFile.openStamp === knownFiles.get(currentMediaFile.name)) dismissReplacement();
-    else changes.hidden = true;
+    fadeReplacement();
   },5000);
 }
 changes.addEventListener('mouseenter',stopReplacementTimer);
-changes.addEventListener('mouseleave',scheduleReplacementTimer);
+changes.addEventListener('mouseleave',()=>{ if (!replacementFade) scheduleReplacementTimer(); });
 changes.addEventListener('focusin',stopReplacementTimer);
-changes.addEventListener('focusout',()=>queueMicrotask(scheduleReplacementTimer));
+changes.addEventListener('focusout',()=>queueMicrotask(()=>{ if (!replacementFade) scheduleReplacementTimer(); }));
 document.addEventListener('visibilitychange',scheduleReplacementTimer);
 
 function showReplacement() {
@@ -115,7 +133,7 @@ function dismissReplacement() {
   filterFiles();
   showReplacement();
 }
-byId('dismissChange').addEventListener('click',dismissReplacement);
+byId('dismissChange').addEventListener('click',()=>fadeReplacement(true));
 byId('openReplacement').addEventListener('click',openReplacement);
 async function openReplacement() {
   if (!currentMediaFile || saving || loadingFolder || stroke || rangeDrag) return;

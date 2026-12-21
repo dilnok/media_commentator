@@ -106,7 +106,7 @@ async function checkFolderUpdates() {
         if (error.name === 'NotAllowedError') throw error;
       }
     }));
-    if (files === mediaFiles) notifyBackground(replaced);
+    if (files === mediaFiles) notifyReplacements(replaced);
   } catch (error) {
     if (generation === syncGeneration) syncStatus(false);
     console.warn('Проверка папки',error);
@@ -116,3 +116,8 @@ async function checkFolderUpdates() {
 setInterval(checkFolderUpdates,5000);
 window.addEventListener('focus',checkFolderUpdates);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) checkFolderUpdates(); });
+
+// Поддерживаем локальный запуск, пока открыта хотя бы одна вкладка.
+if (location.origin === 'http://127.0.0.1:47832') {
+  setInterval(()=>fetch('/ping',{cache:'no-store'}).catch(()=>{}),30000);
+}
