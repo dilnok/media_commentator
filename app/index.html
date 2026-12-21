@@ -4,7 +4,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Медиа Комментатор 2.7</title>
+  <title>Медиа Комментатор 2.8</title>
   <!-- Подключение CSS стилей -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -17,9 +17,16 @@
     <!-- Боковая панель -->
     <div class="sidebar">
       <header class="brand">
-        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#ed254b"/><path d="M7 10a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-6 4v-4a3 3 0 0 1-3-3z" fill="#fff"/><path d="m14 11 6 3.5-6 3.5z" fill="#ed254b"/></svg>
-        <strong>Медиа Комментатор</strong><small>2.7</small>
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--primary-color)"/><path d="M7 10a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-6 4v-4a3 3 0 0 1-3-3z" fill="#fff"/><path d="m14 11 6 3.5-6 3.5z" fill="var(--primary-color)"/></svg>
+        <strong>Медиа Комментатор</strong><small>2.8</small>
+        <button id="notifyToggle" aria-pressed="false" aria-label="Системные уведомления о замене файлов">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 9a6 6 0 0 1 12 0c0 6 3 6 3 8H3c0-2 3-2 3-8Zm4 11q2 2 4 0"/>
+            <path class="muted-bell" d="M3 3l18 18"/>
+          </svg>
+        </button>
       </header>
+      <div id="notifyHint" role="status"></div>
       <div class="folder-actions">
         <button id="selectFolderButton" class="buttons" title="Выбрать папку с медиа"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v11zM3 11h18"/></svg><span id="folderLabel">Выбрать папку</span></button>
         <button id="refreshButton" class="buttons refresh" aria-label="Обновить папку" title="Обновить файлы и комментарии"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-15-3m-1 5a8 8 0 0 0 15 3"/></svg></button>
@@ -34,6 +41,12 @@
       <div class="status-line">
         <span id="loadingStatus" class="loading-status">Нет файлов</span>
         <span id="syncState" title="Проверка комментариев в открытой папке каждые 5 секунд" hidden></span>
+      </div>
+      <div id="replacedFiles" hidden>
+        <button id="showUpdated" aria-pressed="false" aria-controls="mediaList">
+          <span id="replacementCount" role="status"></span><strong>Показать</strong>
+        </button>
+        <button id="clearUpdated" title="Скрыть все отметки о замене" aria-label="Скрыть все отметки о замене">×</button>
       </div>
       <div id="folderWarning" role="alert"></div>
       <div class="folder-panel">
@@ -165,6 +178,7 @@
   <script src="js/layout.js"></script>
   <script src="js/sidebar_resize.js"></script>
   <script src="js/workspace.js"></script>
+  <script src="js/notifications.js"></script>
   <script src="js/sync.js"></script>
 </body>
 </html>

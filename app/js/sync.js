@@ -65,13 +65,19 @@ async function checkFolderUpdates() {
     const next = new ReviewStore(original.folder);
     next.pendingCreation = original.pendingCreation;
     const handles = new Map();
-    await next.load(handles);
+    const background = document.hidden;
+    if (background) {
+      // Для фоновой проверки нужны только имена и свойства медиа.
+      for await (const entry of original.folder.values()) {
+        if (entry.kind === 'file') handles.set(entry.name,entry);
+      }
+    } else await next.load(handles);
     if (original !== reviewStore || generation !== syncGeneration || busy()) return;
     // При неполной синхронизации JSON сохраняем последнюю читаемую копию на экране.
     for (const file of next.invalid) {
       if (original.documents.has(file)) next.documents.set(file,original.documents.get(file));
     }
-    if (!equalDocuments(original,next)) {
+    if (!background && !equalDocuments(original,next)) {
       const rows = next.byMedia();
       collectUnread(commentsData,rows);
       reviewStore = next;
@@ -87,6 +93,7 @@ async function checkFolderUpdates() {
     const files = mediaFiles;
     const batch = new Set(currentMediaFile ? [currentMediaFile] : []);
     for (let i=0;i<Math.min(24,files.length);i++) batch.add(files[mediaCursor++ % files.length]);
+    const replaced = [];
     await Promise.all([...batch].map(async media => {
       const handle = handles.get(media.name);
       if (!handle) return;
@@ -94,17 +101,18 @@ async function checkFolderUpdates() {
         const file = await handle.getFile();
         if (generation !== syncGeneration || files !== mediaFiles || busy()) return;
         media.handle = handle;
-        trackFile(media,file);
+        if (trackFile(media,file)) replaced.push(media.name);
       } catch (error) {
         if (error.name === 'NotAllowedError') throw error;
       }
     }));
+    if (files === mediaFiles) notifyBackground(replaced);
   } catch (error) {
     if (generation === syncGeneration) syncStatus(false);
     console.warn('Проверка папки',error);
   } finally { readingUpdates = false; }
 }
 
-setInterval(()=>{ if (!document.hidden) checkFolderUpdates(); },5000);
+setInterval(checkFolderUpdates,5000);
 window.addEventListener('focus',checkFolderUpdates);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) checkFolderUpdates(); });

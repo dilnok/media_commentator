@@ -28,7 +28,9 @@ function setupWorkspace(folder,key,refresh) {
   }
   byId('folderLabel').textContent = folder.name || 'Выбрать папку';
   byId('selectFolderButton').title = 'Сменить папку · ' + (folder.name || '');
+  stopReplacementTimer();
   changes.hidden = true;
+  resetReplacementSummary(refresh);
   syncStatus(true);
 }
 
@@ -40,13 +42,18 @@ function filterFiles() {
     const row = commentsData[media.name];
     const matches = mode === 'all' || (mode === 'comments' && !!row?.comments.length) ||
       (mode === 'done' && row?.completed) || (mode === 'open' && !row?.completed);
-    media.item.hidden = !matches || !media.name.toLocaleLowerCase().includes(term);
+    media.item.hidden = updatedOnly ? !replacedNames.has(media.name)
+      : !matches || !media.name.toLocaleLowerCase().includes(term);
     if (!media.item.hidden) visible++;
   }
   byId('noMatch').hidden = !mediaFiles.length || visible > 0;
 }
-fileQuery.addEventListener('input',filterFiles);
-fileFilter.addEventListener('change',filterFiles);
+function applyFileFilters() {
+  if (updatedOnly) setUpdatedOnly(false);
+  else filterFiles();
+}
+fileQuery.addEventListener('input',applyFileFilters);
+fileFilter.addEventListener('change',applyFileFilters);
 
 function trackFile(media,file) {
   const stamp = fileStamp(file);
@@ -56,14 +63,36 @@ function trackFile(media,file) {
   clearTimeout(saveStampsTimer);
   saveStampsTimer = setTimeout(saveStamps,500);
   if (old !== undefined) {
-    media.changed.hidden = false;
-    media.changed.textContent = 'Файл обновлён';
-    media.item.classList.add('changed');
+    replacedNames.add(media.name);
+    markReplacement(media);
+    updateReplacementSummary();
+    if (updatedOnly) media.item.hidden = false;
     if (currentMediaFile === media) showReplacement();
+    return true;
   }
 }
 
+let replacementTimer;
+function stopReplacementTimer() {
+  clearTimeout(replacementTimer);
+}
+function scheduleReplacementTimer() {
+  stopReplacementTimer();
+  if (changes.hidden || !mediaReady || document.hidden || changes.matches(':focus-within,:hover')) return;
+  replacementTimer = setTimeout(()=>{
+    if (document.hidden || !mediaReady || changes.hidden) return;
+    if (currentMediaFile.openStamp === knownFiles.get(currentMediaFile.name)) dismissReplacement();
+    else changes.hidden = true;
+  },5000);
+}
+changes.addEventListener('mouseenter',stopReplacementTimer);
+changes.addEventListener('mouseleave',scheduleReplacementTimer);
+changes.addEventListener('focusin',stopReplacementTimer);
+changes.addEventListener('focusout',()=>queueMicrotask(scheduleReplacementTimer));
+document.addEventListener('visibilitychange',scheduleReplacementTimer);
+
 function showReplacement() {
+  stopReplacementTimer();
   const media = currentMediaFile;
   byId('currentTitle').textContent = media?.name || '';
   byId('currentTitle').title = media?.name || '';
@@ -76,11 +105,14 @@ function showReplacement() {
     ? 'Файл изменился с прошлого просмотра. Обсуждение сохранено.'
     : 'В папке появилась новая редакция файла.';
   byId('openReplacement').hidden = alreadyOpen;
+  scheduleReplacementTimer();
 }
 
 function dismissReplacement() {
-  currentMediaFile.changed.hidden = true;
-  currentMediaFile.item.classList.remove('changed');
+  replacedNames.delete(currentMediaFile.name);
+  markReplacement(currentMediaFile);
+  updateReplacementSummary();
+  filterFiles();
   showReplacement();
 }
 byId('dismissChange').addEventListener('click',dismissReplacement);
@@ -92,14 +124,5 @@ async function openReplacement() {
     const time = isVideo() ? videoPlayer.currentTime : 0;
     media.handle = await selectedFolderHandle.getFileHandle(media.name);
     await selectMedia(media,true,time,true);
-    loadMetadataForReplacement(media);
   });
-}
-
-async function loadMetadataForReplacement(media) {
-  try {
-    const file = await media.handle.getFile();
-    const meta = await metadata(file,media.type);
-    media.item.querySelector('.meta').textContent = (file.size/1048576).toFixed(2) + ' МБ · ' + meta;
-  } catch { media.item.querySelector('.meta').textContent = 'Нет данных'; }
 }

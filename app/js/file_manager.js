@@ -39,14 +39,13 @@ async function loadFolder(folder, refresh = false, key = refresh ? folderStorage
   }
   const restore = previous && isVideo() ? videoPlayer.currentTime : 0;
   selectedFolderHandle = folder;
-  document.title = folder.name + ' · Медиа Комментатор 2.7';
   reviewStore = store;
   commentsData = store.byMedia();
   mediaFiles = files;
-  setupWorkspace(folder,key,refresh);
   folderWarning.textContent = store.invalid.size ? 'Не удалось прочитать: ' + [...store.invalid].join(', ') +
     '. Проверьте файлы и нажмите «Обновить».' : '';
   mediaList.replaceChildren(...files.map(createMediaListItem));
+  setupWorkspace(folder,key,refresh);
   const selected = previous || files[0];
   if (selected) {
     // При автоматическом открытии показываем первый кадр без запуска звука.
@@ -125,7 +124,8 @@ async function loadMetadata(files) {
         const file = await media.handle.getFile();
         if (files !== mediaFiles) return;
         trackFile(media,file);
-        label.textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + await metadata(file, media.type);
+        const info = await metadata(file,media.type);
+        if (fileStamp(file) === knownFiles.get(media.name)) label.textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + info;
       } catch {
         label.textContent = 'Не удалось прочитать данные';
         failed++;
@@ -137,6 +137,13 @@ async function loadMetadata(files) {
     }
   }
   await Promise.all(Array.from({length:Math.min(4,files.length)}, worker));
+}
+
+function dimensions(element,video) {
+  if (!video) return element.naturalWidth + '×' + element.naturalHeight;
+  const sec = Math.floor(element.duration);
+  const duration = Number.isFinite(sec) ? ' · ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2,'0') : '';
+  return element.videoWidth + '×' + element.videoHeight + duration;
 }
 
 function metadata(file, type) {
@@ -154,14 +161,8 @@ function metadata(file, type) {
       else reject(Error('Нет метаданных'));
     }
     element.onerror = () => finish();
-    if (video) {
-      element.preload = 'metadata';
-      element.onloadedmetadata = () => {
-        const sec = Math.floor(element.duration);
-        const duration = Number.isFinite(sec) ? ' · ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2,'0') : '';
-        finish(element.videoWidth + '×' + element.videoHeight + duration);
-      };
-    } else element.onload = () => finish(element.naturalWidth + '×' + element.naturalHeight);
+    if (video) element.preload = 'metadata';
+    element[video ? 'onloadedmetadata' : 'onload'] = () => finish(dimensions(element,video));
     element.src = url;
   });
 }
@@ -231,6 +232,7 @@ async function selectMedia(media, keepDraft = false, restoreTime = null, replaci
       element.style.display = 'block';
       mediaReady = true;
       commentCanvas.hidden = false;
+      media.item.querySelector('.meta').textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + dimensions(element,video);
       if (replacing && media.openStamp === knownFiles.get(media.name)) dismissReplacement();
       else showReplacement();
       resetTransform();
