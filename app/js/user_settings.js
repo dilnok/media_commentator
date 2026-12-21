@@ -1,73 +1,61 @@
-// js/user_settings.js
-
-// Ключ для хранения настроек в localStorage
+// Сохраняем ключ 2.2.
 const USER_SETTINGS_KEY = 'mediaCommentatorUserSettings';
+const profileStatus = document.getElementById('profileStatus');
 
-/**
- * Загружает настройки пользователя (имя и цвет) из localStorage.
- */
-function loadUserSettings() {
+function profileName() {
+  return commenterNameInput.value.trim();
+}
+
+function validName(name) {
+  return name && !/[<>:"/\\|?*\x00-\x1f]/.test(name);
+}
+
+function requireName() {
+  if (validName(profileName())) return true;
+  profileStatus.textContent = profileName() ? 'Уберите недопустимые в имени файла символы.' : 'Укажите имя, чтобы оставить комментарий.';
+  profileStatus.classList.add('error');
+  commenterNameInput.focus();
+  return false;
+}
+
+function applyProfile(settings) {
+  if (typeof settings?.name !== 'string' || !validName(settings.name.trim()) ||
+      !Array.from(commenterColorSelect.options).some(option => option.value === settings.color)) {
+    throw Error('Неверный формат сохранённых настроек.');
+  }
+  commenterNameInput.value = settings.name.trim();
+  commenterColorSelect.value = settings.color;
+}
+
+function currentProfile() {
+  return { name: profileName(), color: commenterColorSelect.value };
+}
+
+function updateProfile() {
+  commenterColorSelect.style.color = commenterColorSelect.value;
+  updateAuthorActions();
+  profileStatus.classList.remove('error');
+  const profile = currentProfile();
+  if (!validName(profile.name)) {
+    profileStatus.textContent = profile.name ? 'Недопустимый символ в имени.' : 'Укажите имя для комментариев.';
+    return;
+  }
   try {
-    const settingsJSON = localStorage.getItem(USER_SETTINGS_KEY);
-
-    if (settingsJSON) {
-      const settings = JSON.parse(settingsJSON);
-      // commenterNameInput и commenterColorSelect - глобальные переменные из comments.js
-      if (settings.name && typeof commenterNameInput !== 'undefined') {
-        commenterNameInput.value = settings.name;
-      }
-      if (settings.color && typeof commenterColorSelect !== 'undefined') {
-        commenterColorSelect.value = settings.color;
-        // Обновляем цвет самого выпадающего списка для наглядности
-        commenterColorSelect.style.color = settings.color;
-      }
-    }
-  } catch (error) {
-    console.error('Не удалось загрузить настройки пользователя из localStorage:', error);
+    localStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(profile));
+    profileStatus.textContent = 'Имя и цвет сохранены в браузере';
+  } catch {
+    profileStatus.textContent = 'Браузер не сохранил настройки. Они действуют до закрытия страницы.';
+    profileStatus.classList.add('error');
   }
 }
 
-/**
- * Сохраняет текущие имя и цвет пользователя в localStorage.
- */
-function saveUserSettings() {
-  try {
-    // Собираем данные для сохранения
-    const settings = {
-      name: commenterNameInput.value,
-      color: commenterColorSelect.value,
-    };
+commenterNameInput.addEventListener('input', updateProfile);
+commenterColorSelect.addEventListener('change', updateProfile);
 
-    // Сохраняем настройки в формате JSON
-    localStorage.setItem(USER_SETTINGS_KEY, JSON.stringify(settings));
-
-  } catch (error) {
-    console.error('Не удалось сохранить настройки пользователя в localStorage:', error);
-  }
+try {
+  const saved = localStorage.getItem(USER_SETTINGS_KEY);
+  if (saved) applyProfile(JSON.parse(saved));
+} catch (error) {
+  console.warn('Не удалось восстановить профиль', error);
 }
-
-// --- Инициализация ---
-
-document.addEventListener('DOMContentLoaded', () => {
-    // Проверяем, существуют ли элементы, прежде чем добавлять обработчики
-    if (typeof commenterNameInput !== 'undefined' && typeof commenterColorSelect !== 'undefined') {
-        
-        // Загружаем настройки сразу при загрузке страницы
-        loadUserSettings();
-
-        // Сохраняем настройки каждый раз, когда пользователь вводит что-то в поле имени
-        commenterNameInput.addEventListener('input', saveUserSettings);
-
-        // Сохраняем настройки при выборе нового цвета
-        commenterColorSelect.addEventListener('change', () => {
-            saveUserSettings();
-            // Также обновляем цвет самого селекта, чтобы выбор был виден сразу
-            commenterColorSelect.style.color = commenterColorSelect.value;
-        });
-
-        // Устанавливаем начальный цвет селекта, если он не был загружен из настроек
-        if (!commenterColorSelect.style.color) {
-           commenterColorSelect.style.color = commenterColorSelect.value;
-        }
-    }
-});
+updateProfile();

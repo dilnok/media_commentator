@@ -59,7 +59,7 @@ body {
   width: 300px; 
   background-color: var(--background-color);
   padding: var(--padding);
-  overflow-y: auto;
+  overflow: hidden;
   flex-shrink: 0;
   position: relative; 
   display: flex;
@@ -75,8 +75,8 @@ body {
 
 /* Добавление стиля для границы */
 .sidebar-resizer {
-  width: 10px;
-  background-color: #ccc;
+  width: 6px;
+  background-color: #ddd;
   cursor: ew-resize;
   position: absolute;
   top: 0;
@@ -103,7 +103,7 @@ body {
   flex-direction: column;
   word-wrap: break-word;
   list-style-type: none; /* Убираем стандартные маркеры списка */
-  padding-left: 10px; /* Отступ для кнопки-галочки */
+  padding-right: 44px;
 }
 
 /* Стили для элемента списка медиафайлов */
@@ -167,6 +167,7 @@ body {
 
 /* Основное содержимое */
 .main-content {
+  min-width: 0;
   flex-grow: 1;
   display: flex;
   flex-direction: column;
@@ -176,14 +177,17 @@ body {
 /* Контейнер для медиа */
 .media-container {
   position: relative;
-  flex-grow: 0;
+  flex: none;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
 }
 
 /* Стили для медиаэлементов */
 #videoPlayer,
 #imageViewer {
   max-width: 100%;
-  max-height: var(--media-max-height);
+  max-height: min(var(--media-max-height), calc(100vh - 155px));
   width: auto;
   height: auto;
   display: block;
@@ -211,7 +215,7 @@ body {
 /* Секция комментариев */
 .comments-section {
   flex-grow: 1;
-  min-height: 300px;
+  min-height: 0;
   background-color: var(--comment-section-bg);
   display: flex;
   flex-direction: column;
@@ -328,72 +332,6 @@ body {
   background-color: var(--hover-color);
 }
 
-.file-name-display {
-  flex-grow: 1;
-  color: var(--light-text-color);
-  padding-right: 10px;
-  overflow: hidden; 
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-#commenterNameInput {
-  padding: var(--padding);
-  font-size: var(--font-size-base);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  margin-right: var(--padding);
-  width: 100%;
-}
-
-#commenterNameInput:focus {
-  outline: none;
-  border-color: var(--primary-color);
-}
-
-.commenter-name-area {
-  display: flex;
-  padding: var(--padding);
-  position: sticky;
-  top: 0;
-}
-
-/* Область опций комментирующего */
-.commenter-options {
-  display: flex;
-  align-items: center;
-  padding: var(--padding);
-  background-color: var(--input-bg-color);
-  border-radius: var(--border-radius);
-  margin-top: var(--margin-bottom);
-}
-
-#commenterNameInput {
-  flex-grow: 1;
-  padding: var(--padding);
-  font-size: var(--font-size-base);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-}
-
-#commenterNameInput:focus {
-  outline: none;
-  border-color: var(--primary-color);
-}
-
-#commenterColorSelect {
-  flex-grow: 1;
-  padding: var(--padding);
-  font-size: var(--font-size-base);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-}
-
-#commenterColorSelect:focus {
-  outline: none;
-  border-color: var(--primary-color);
-}
-
 /* Стили для панели запроса разрешений */
 .permission-banner {
   background-color: var(--secondary-color);
@@ -419,3 +357,61 @@ body {
   color: var(--light-text-color);
   border-radius: var(--border-radius);
 }
+
+[hidden] { display: none !important; }
+button:enabled, select { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.folder-panel { overflow-y: auto; min-height: 0; flex: 1; }
+.folder-panel .buttons { margin-left: 2px; padding: 9px; }
+.sidebar { max-width: 46vw; }
+.sidebar-resizer:hover { background-color: var(--primary-color); }
+.profile {
+  font-size: 13px;
+  padding: 12px 8px 4px;
+  border-top: 1px solid #ddd;
+  overflow-y: auto;
+  max-height: 55vh;
+  flex: none;
+}
+.profile-header, .commenter-name-area {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.profile-header label { font-weight: 600; }
+.profile-header span, #profileStatus { color: #606060; font-size: 12px; }
+.profile input, .profile select {
+  border-radius: 5px;
+  border: 1px solid #ccc;
+  background: white;
+  padding: 7px;
+}
+#commenterNameInput { flex: 1; min-width: 0; }
+#commenterColorSelect { font-size: 18px; padding: 3px 6px; }
+#folderWarning, #saveStatus {
+  padding: 6px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#saveStatus { color: #206229; }
+#folderWarning:empty, #saveStatus:empty { display: none; }
+#folderWarning, #saveStatus.error, #profileStatus.error { color: #ae0023; }
+#emptyView {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: min(45vh, 360px);
+  padding: 30px;
+  font-size: 15px;
+  color: #ddd;
+  background-color: #222;
+  overflow-wrap: anywhere;
+}
+.toolbar { z-index: 1; }
+#commentCanvas { z-index: 1; }
+.comment-content { min-width: 0; overflow-wrap: anywhere; gap: 5px; }
+.comment-content strong { max-width: 40%; }
+.comment-input-area { flex: none; }
+#commentInput { min-width: 0; }

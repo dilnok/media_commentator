@@ -4,7 +4,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Медиа Комментатор</title>
+  <title>Медиа Комментатор 2.3</title>
   <!-- Подключение CSS стилей -->
   <link rel="stylesheet" href="css/styles.css">
 </head>
@@ -16,16 +16,19 @@
   <div class="container">
     <!-- Боковая панель -->
     <div class="sidebar">
-      <div>
+      <div class="folder-panel">
         <button id="selectFolderButton" class="buttons">Выбрать папку с медиа</button>
         <button id="refreshButton" class="buttons refresh"><span>Обновить</span></button>
         <div id="loadingStatus" class="loading-status"></div>
+        <div id="folderWarning" role="alert"></div>
         <ul id="mediaList"></ul>
       </div>
       
-      <div class="commenter-name-area">
-        <input type="text" id="commenterNameInput" placeholder="Имя">
-        <select id="commenterColorSelect">
+      <div class="profile">
+        <div class="profile-header"><label for="commenterNameInput">Мой профиль</label><span>2.3</span></div>
+        <div class="commenter-name-area">
+        <input type="text" id="commenterNameInput" placeholder="Ваше имя" required>
+        <select id="commenterColorSelect" aria-label="Цвет автора">
           <option style="color: #000;" value="#000000">■</option>
           <option style="color: #ff0032;" value="#ff0032">■</option>
           <option style="color: #ff00d4;" value="#ff00d4">■</option>
@@ -37,18 +40,22 @@
           <option style="color: #91ff00;" value="#91ff00">■</option>
           <option style="color: #ffae00;" value="#ffae00">■</option>
         </select>
+        </div>
+        <div id="profileStatus" role="status"></div>
       </div>
+      <div class="sidebar-resizer" title="Изменить ширину панели"></div>
     </div>
     
     <!-- Основное содержимое -->
     <div class="main-content">
       <!-- Контейнер для медиа -->
       <div class="media-container">
+        <div id="emptyView">Выберите папку с медиа, затем откройте файл из списка.</div>
         <video id="videoPlayer" style="display: none;"></video>
-        <canvas id="commentCanvas"></canvas>
+        <canvas hidden id="commentCanvas"></canvas>
         <img id="imageViewer" style="display: none;" alt="Изображение" />
         <!-- Панель инструментов -->
-        <div class="toolbar">
+        <div class="toolbar" hidden>
           <button id="zoomInButton">+</button>
           <button id="zoomOutButton">−</button>
           <button id="zoom1to1Button">1:1</button>
@@ -59,10 +66,11 @@
       <!-- Секция комментариев -->
       <div class="comments-section">
         <div id="commentsList" class="comments-list"></div>
+        <div id="saveStatus" role="status"></div>
         <div class="comment-input-area">
-          <button id="drawRegionButton" title="Нарисовать область для комментария">✏️</button>
-          <textarea id="commentInput" placeholder="Введите комментарий..."></textarea>
-          <button id="sendCommentButton">Отправить</button>
+          <button id="drawRegionButton" disabled title="Нарисовать область для комментария">✏️</button>
+          <textarea id="commentInput" disabled placeholder="Введите комментарий..."></textarea>
+          <button id="sendCommentButton" disabled>Отправить</button>
         </div>
       </div>
     </div>
@@ -70,11 +78,12 @@
 
   <!-- Скрипты -->
   <script src="js/indexeddb_manager.js"></script>
+  <script src="js/storage.js"></script>
   <script src="js/file_manager.js"></script>
   <script src="js/file_selection.js"></script>
-  <!-- <script src="js/media_display.js"></script> -->
   <script src="js/comments.js"></script>
   <script src="js/user_settings.js"></script>
+  <script src="js/regions.js"></script>
   <script src="js/zoom_pan.js"></script>
   <script src="js/sidebar_resize.js"></script>
 </body>
