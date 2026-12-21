@@ -11,7 +11,7 @@ function resizeCanvasToMedia() {
   if (!mediaReady) return;
   const element = isVideo() ? videoPlayer : imageViewer;
   // Заполняем экран без растяжения и без полей внутри элемента video.
-  const full = document.fullscreenElement === viewer || viewer.classList.contains('expanded');
+  const full = overlayActive();
   const ratio = isVideo() ? element.videoWidth / element.videoHeight : element.naturalWidth / element.naturalHeight;
   element.style.width = full && ratio ? Math.min(mediaContainer.clientWidth,mediaContainer.clientHeight*ratio) + 'px' : '';
   commentCanvas.width = element.clientWidth;
@@ -21,7 +21,7 @@ function resizeCanvasToMedia() {
   redrawAllRegions();
 }
 
-const mediaObserver = new ResizeObserver(resizeCanvasToMedia);
+const mediaObserver = new ResizeObserver(() => requestAnimationFrame(resizeCanvasToMedia));
 for (const el of [mediaContainer,imageViewer,videoPlayer]) mediaObserver.observe(el);
 
 function relativePoint(event) {
@@ -206,7 +206,7 @@ mediaContainer.addEventListener('pointerup', event => {
     pinDraft(true);
     currentRegion = region;
     selectTool(type === 'pen' ? 'pen' : null);
-    if (!document.fullscreenElement && !viewer.classList.contains('expanded')) commentInput.focus({preventScroll:true});
+    commentInput.focus({preventScroll:true});
   }
   redrawAllRegions();
 });

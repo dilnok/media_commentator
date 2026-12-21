@@ -164,16 +164,13 @@ function setExpanded(expanded) {
   const button = byId('expandTab');
   if (expanded === viewer.classList.contains('expanded')) return;
   viewer.classList.toggle('expanded',expanded);
-  document.querySelector('.sidebar').inert = expanded;
-  document.querySelector('.comments-section').inert = expanded;
   button.setAttribute('aria-pressed',String(expanded));
   button.textContent = expanded ? 'Свернуть' : 'На всю вкладку';
   button.title = expanded ? 'Вернуться к комментариям (Esc)' : 'Развернуть на всю вкладку (T)';
-  resetTransform();
-  resizeCanvasToMedia();
+  updateViewLayout();
 }
 byId('expandTab').addEventListener('click',()=>setExpanded(!viewer.classList.contains('expanded')));
-imageViewer.addEventListener('dblclick',()=>setExpanded(!viewer.classList.contains('expanded')));
+imageViewer.addEventListener('dblclick',()=>{ if (!document.fullscreenElement) setExpanded(!viewer.classList.contains('expanded')); });
 document.addEventListener('keydown',event => {
   if (event.key !== 'Escape' || document.fullscreenElement || rangeDrag || !viewer.classList.contains('expanded')) return;
   event.preventDefault();
@@ -189,7 +186,7 @@ async function fullscreen() {
 byId('fullscreen').addEventListener('click', fullscreen);
 document.addEventListener('fullscreenchange', () => {
   byId('fullscreen').title = document.fullscreenElement ? 'Выйти из полноэкранного режима (Esc)' : 'Во весь экран (F)';
-  requestAnimationFrame(() => { resetTransform(); resizeCanvasToMedia(); });
+  updateViewLayout();
 });
 
 // После клика мышью пробел и стрелки снова управляют воспроизведением.

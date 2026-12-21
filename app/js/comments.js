@@ -9,7 +9,10 @@ const commenterNameInput = document.getElementById('commenterNameInput');
 const commenterColorSelect = document.getElementById('commenterColorSelect');
 const saveStatus = document.getElementById('saveStatus');
 
+let savedNoticeTimer;
 function message(text, error = false) {
+  clearTimeout(savedNoticeTimer);
+  if (text === 'Сохранено') savedNoticeTimer = setTimeout(() => message(''), 2200);
   saveStatus.textContent = text;
   saveStatus.classList.toggle('error', error);
 }
@@ -22,7 +25,7 @@ function updateControls() {
   }
   selectFolderButton.disabled = grantPermissionButton.disabled = busy;
   refreshButton.disabled = busy || !selectedFolderHandle;
-  commenterNameInput.disabled = commenterColorSelect.disabled = saving;
+  quickName.disabled = commenterNameInput.disabled = commenterColorSelect.disabled = saving;
   for (const button of document.querySelectorAll('.button-group button, .checkmark-button')) {
     button.disabled = busy;
   }

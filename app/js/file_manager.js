@@ -30,29 +30,30 @@ async function loadFolder(folder, refresh = false) {
     files.push({name:entry.name, handle:entry, type:isVideoFile(entry.name) ? 'video' : 'image'});
   }
   files.sort((a,b) => a.name.localeCompare(b.name, 'ru', {numeric:true}));
-  const previous = refresh && files.find(file => file.name === currentMediaFile?.name);
+  const previous = refresh ? files.find(file => file.name === currentMediaFile?.name) : null;
   if (refresh && !previous && !allowDiscard()) {
     loadingStatus.textContent = 'Обновление отменено';
     return false;
   }
-  const restore = previous && isVideo() ? videoPlayer.currentTime : null;
-  if (!previous) {
-    clearDraft();
-    resetMedia();
-  }
+  const restore = previous && isVideo() ? videoPlayer.currentTime : 0;
   selectedFolderHandle = folder;
-  document.title = folder.name + ' · Медиа Комментатор 2.5';
+  document.title = folder.name + ' · Медиа Комментатор 2.6';
   reviewStore = store;
   commentsData = store.byMedia();
   mediaFiles = files;
   folderWarning.textContent = store.invalid.size ? 'Не удалось прочитать: ' + [...store.invalid].join(', ') +
     '. Проверьте файлы и нажмите «Обновить».' : '';
   mediaList.replaceChildren(...files.map(createMediaListItem));
-  updateListState();
-  if (previous) await selectMedia(previous, true, restore);
-  else {
+  const selected = previous || files[0];
+  if (selected) {
+    // При автоматическом открытии показываем первый кадр без запуска звука.
+    await selectMedia(selected, !!previous, restore);
+    if (!previous) mediaList.parentElement.scrollTop = 0;
+  } else {
+    clearDraft();
+    resetMedia();
     renderComments();
-    emptyView.textContent = files.length ? 'Откройте файл из списка' : 'В этой папке нет поддерживаемых медиафайлов';
+    emptyView.textContent = 'В этой папке нет поддерживаемых медиафайлов';
   }
   updateControls();
   loadMetadata(files);

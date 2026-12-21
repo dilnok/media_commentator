@@ -14,7 +14,12 @@ function requireName() {
   if (validName(profileName())) return true;
   profileStatus.textContent = profileName() ? 'Уберите недопустимые в имени файла символы.' : 'Укажите имя, чтобы оставить комментарий.';
   profileStatus.classList.add('error');
-  commenterNameInput.focus();
+  if (overlayActive()) {
+    quickName.hidden = false;
+    quickName.setAttribute('aria-invalid','true');
+    message(profileStatus.textContent,true);
+    quickName.focus();
+  } else commenterNameInput.focus();
   return false;
 }
 

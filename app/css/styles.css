@@ -165,20 +165,12 @@ body {
   /* white-space: nowrap;  */
 }
 
-/* Основное содержимое */
-.main-content {
-  min-width: 0;
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  background-color: #000;
-}
-
 /* Секция комментариев */
 .comments-section {
   flex-grow: 1;
   min-height: 0;
   background-color: var(--comment-section-bg);
+  color: var(--dark-text-color);
   display: flex;
   flex-direction: column;
 }
@@ -346,7 +338,7 @@ button:disabled { opacity: .5; cursor: default; }
 #saveStatus { color: #206229; }
 #folderWarning:empty, #saveStatus:empty { display: none; }
 #folderWarning, #saveStatus.error, #profileStatus.error { color: #ae0023; }
-.comment-content { min-width: 0; overflow-wrap: anywhere; gap: 5px; }
+.comment-content { flex: 1; min-width: 0; overflow-wrap: anywhere; gap: 5px; }
 .comment-content strong { max-width: 40%; }
 .comment-input-area { flex: none; }
 #commentInput { min-width: 0; }
@@ -355,21 +347,28 @@ button:disabled { opacity: .5; cursor: default; }
   container-type: inline-size;
   background: #101114;
   color: #f4f4f6;
-  flex: none;
+  flex: 1;
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr) auto 10px var(--comments-height, 34%);
 }
-.viewer:is(:fullscreen,.expanded) { display:flex; flex-direction:column; }
+/* Даже при скрытой панели плеера комментарии остаются в нижней строке. */
+.viewer > .media-container { grid-row:1; }
+.viewer > .toolbar { grid-row:2; }
+#viewSplitter { grid-row:3; }
+.viewer > .comments-section { grid-row:4; }
 .media-container {
   position: relative;
   display: grid;
   place-items: center;
   grid-template: minmax(0,1fr) / minmax(0,1fr);
-  height: clamp(90px, min(55vh, 100vh - 315px), 68vh);
+  min-height: 0;
   overflow: hidden;
   touch-action: none;
   user-select: none;
 }
-.viewer:is(:fullscreen,.expanded) .media-container { flex: 1; min-height: 0; }
+
 #videoPlayer, #imageViewer {
   display:block;
   max-width: 100%;
@@ -483,11 +482,9 @@ button svg {
   .controls, #transport, .view-actions { gap:1px; }
   .toolbar {padding-inline:6px;}
   #volume {width:48px;}
-  .media-container {height:clamp(84px, min(52vh, 100vh - 340px), 60vh);}
 }
 @media (max-height:520px) {
   .container { min-height:480px; }
-  .media-container {height:145px;}
 }
 
 /* Просмотр во вкладке оставляет системные панели браузера доступными. */
@@ -580,9 +577,132 @@ button svg {
   z-index:2;
 }
 #clock { font-family:Consolas,monospace; }
-@container (max-width:925px) {
-  .media-container { height:clamp(84px,min(50vh,100vh - 365px),60vh); }
-}
+
 @container (max-width:570px) {
   #timeOptions button { font-size:12px; padding-inline:5px; }
+}
+
+/* Граница между просмотром и обсуждением. */
+#viewSplitter {
+  display:grid;
+  place-items:center;
+  cursor:row-resize;
+  touch-action:none;
+  user-select:none;
+  background:#e4e5e8;
+}
+#viewSplitter::before {
+  content:"";
+  width:52px;
+  height:4px;
+  background:#93959d;
+  border-radius:4px;
+}
+#viewSplitter:is(:hover,:focus-visible,.resizing)::before { background:var(--primary-color); }
+#viewSplitter:focus-visible { outline:2px solid #ff00326b; outline-offset:-2px; }
+.composer { flex:none; }
+#commentInput, #quickName { font-family:inherit; }
+#quickName { max-width:130px; min-width:48px; margin-right:6px; }
+
+/* В режиме просмотра форма лежит над кадром. Плеер занимает отдельную строку. */
+.viewer:is(.expanded,:fullscreen) {
+  grid-template-rows:minmax(0,1fr) auto;
+  overflow:clip;
+}
+.viewer:is(.expanded,:fullscreen) :is(#viewSplitter,#commentsList) { display:none; }
+.viewer:is(.expanded,:fullscreen) .media-container { grid-area:1 / 1; }
+.viewer:is(.expanded,:fullscreen) .toolbar { grid-area:2 / 1; }
+.viewer:is(.expanded,:fullscreen) .comments-section {
+  grid-area:1 / 1;
+  align-self:end;
+  justify-self:center;
+  width:min(1100px,calc(100% - 32px));
+  margin-bottom:14px;
+  background:none;
+  pointer-events:none;
+  z-index:2;
+  color:white;
+}
+.viewer:is(.expanded,:fullscreen) .composer {
+  position:relative;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px;
+  --control-bg:rgb(12 15 23 / .76);
+}
+.viewer:is(.expanded,:fullscreen) .composer :is(button,input,textarea) {
+  pointer-events:auto;
+}
+.viewer:is(.expanded,:fullscreen) #annotationBar,
+.viewer:is(.expanded,:fullscreen) .comment-input-area {
+  background:transparent;
+  padding:0;
+  color:inherit;
+}
+.viewer:is(.expanded,:fullscreen) #annotationBar { gap:6px; }
+.viewer:is(.expanded,:fullscreen) #drawHint { display:none; }
+.viewer:is(.expanded,:fullscreen) :is(.time-switch,.tool-group),
+.viewer:is(.expanded,:fullscreen) #timeOptions #draftClock {
+  background:var(--control-bg);
+  border:1px solid #ffffff1f;
+  border-radius:9px;
+}
+.viewer:is(.expanded,:fullscreen) #timeOptions #draftClock:hover { background:#252934; }
+.viewer:is(.expanded,:fullscreen) #annotationBar button { color:#fff; }
+.viewer:is(.expanded,:fullscreen) #annotationBar button:hover { background:#ffffff29; }
+.viewer:is(.expanded,:fullscreen) #annotationBar button.active { background:var(--primary-color); }
+.viewer:is(.expanded,:fullscreen) #timeOptions button[aria-pressed=true] {
+  color:#191b22;
+  background:#fff;
+  border-radius:6px;
+}
+.viewer:is(.expanded,:fullscreen) #annotationBar #removeShape { color:#ffb1be; }
+.viewer:is(.expanded,:fullscreen) .comment-input-area { flex:1; min-width:0; }
+.viewer:is(.expanded,:fullscreen) :is(#commentInput,#quickName) {
+  box-sizing:border-box;
+  background:var(--control-bg);
+  border:1px solid #ffffff42;
+  border-radius:9px;
+  color:#fff;
+  padding:10px 12px;
+  line-height:20px;
+  font-size:14px;
+  height:42px;
+}
+.viewer:is(.expanded,:fullscreen) #commentInput { width:0; }
+.viewer:is(.expanded,:fullscreen) :is(#commentInput,#quickName)::placeholder { color:#e7e8ee; }
+.viewer:is(.expanded,:fullscreen) :is(#commentInput,#quickName):focus {
+  outline:none;
+  border-color:#ffffffb0;
+  background:rgb(12 15 23 / .9);
+}
+.viewer:is(.expanded,:fullscreen) #quickName[aria-invalid] { border-color:#ff859d; }
+.viewer:is(.expanded,:fullscreen) #sendCommentButton {
+  align-self:stretch;
+  margin-left:8px;
+  padding:0 18px;
+  border-radius:9px;
+  font-weight:600;
+}
+.viewer:is(.expanded,:fullscreen) #saveStatus:not(:empty) {
+  position:absolute;
+  bottom:calc(100% + 6px);
+  right:0;
+  max-width:100%;
+  border-radius:8px;
+  padding:5px 10px;
+  background:#131720e6;
+  color:#c8ffda;
+  pointer-events:none;
+}
+.viewer:is(.expanded,:fullscreen) #saveStatus.error { color:#ffb4c1; }
+@container (max-width:980px) {
+  .viewer:is(.expanded,:fullscreen) .composer { flex-direction:column; align-items:stretch; gap:7px; }
+  .viewer:is(.expanded,:fullscreen) .comment-input-area { flex:auto; }
+}
+@container (max-width:560px) {
+  .viewer:is(.expanded,:fullscreen) .comments-section { width:calc(100% - 12px); margin-bottom:6px; }
+  .viewer:is(.expanded,:fullscreen) #sendCommentButton { padding:0 8px; }
+  .viewer:is(.expanded,:fullscreen) #quickName { max-width:85px; }
 }

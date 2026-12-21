@@ -222,7 +222,7 @@ let lastWidth = 0;
 new ResizeObserver(([entry])=>{
   if (lastWidth !== entry.contentRect.width) {
     lastWidth = entry.contentRect.width;
-    renderMarkers();
+    requestAnimationFrame(renderMarkers);
   }
 }).observe(markerRail);
 commenterNameInput.addEventListener('input',renderMarkers);
