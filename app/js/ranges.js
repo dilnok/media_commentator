@@ -67,7 +67,8 @@ function positionBar(bar,r) {
   if (!total) return;
   const start = clamp(r.time/total);
   const end = clamp((hasRange(r) ? r.endTime : r.time)/total);
-  bar.style.left = start*100 + '%';
+  // Короткий диапазон у самого конца не должен вылезать за край шкалы.
+  bar.style.left = bar.classList.contains('point') ? start*100 + '%' : 'min(' + start*100 + '%, 100% - 16px)';
   bar.style.width = (end-start)*100 + '%';
 }
 
@@ -78,7 +79,8 @@ function syncDraftTime() {
   if (!active) return;
   const label = rangeLabel(draftRange);
   byId('draftClock').textContent = label;
-  draftBar.setAttribute('aria-label','Диапазон комментария ' + label);
+  draftBar.classList.toggle('has-drawing',!!currentRegion);
+  draftBar.setAttribute('aria-label','Диапазон комментария ' + label + (currentRegion ? ' · с рисунком' : ''));
   positionBar(draftBar,draftRange);
 }
 
@@ -172,14 +174,19 @@ function makeBar(comment = null) {
   bar.className = comment ? 'marker' : 'draft-bar';
   const movable = !comment || (hasRange(comment) && comment.name === profileName() && !!profileName() &&
     comment.endTime <= duration() + .000001);
-  if (movable) {
-    bar.classList.add('movable');
+  if (!comment || hasRange(comment)) {
+    // Полноразмерная кнопка принимает клики и между штрихами, и над линией.
+    bar.innerHTML = '<svg aria-hidden="true"><line x1="0" x2="100%" y1="50%" y2="50%"/></svg>';
+    if (comment) bar.classList.toggle('has-drawing',!!comment.region);
     for (const edge of ['start','end']) {
       const handle = document.createElement('span');
       handle.dataset.edge = edge;
-      handle.title = edge === 'start' ? 'Изменить начало' : 'Изменить конец';
+      if (movable) handle.title = edge === 'start' ? 'Изменить начало' : 'Изменить конец';
       bar.append(handle);
     }
+  }
+  if (movable) {
+    bar.classList.add('movable');
     attachBarEvents(bar,comment);
   } else bar.addEventListener('click',()=>jumpTo(comment));
   const help = 'Тяните за середину, чтобы переместить, за края — чтобы изменить длину';
@@ -187,8 +194,8 @@ function makeBar(comment = null) {
   else {
     bar.classList.toggle('point', !hasRange(comment));
     bar.classList.toggle('done',comment.commentColor === '#11a900');
-    bar.style.backgroundColor = comment.color;
-    const label = rangeLabel(comment) + ' · ' + comment.name + ' — ' + comment.text;
+    bar.style.color = comment.color;
+    const label = rangeLabel(comment) + (comment.region ? ' · с рисунком' : '') + ' · ' + comment.name + ' — ' + comment.text;
     bar.title = movable ? label + '\n' + help : label;
     bar.setAttribute('aria-label',label);
     positionBar(bar,comment);

@@ -425,51 +425,73 @@ button svg {
 }
 .marker, .draft-bar {
   position:absolute;
+  min-width:16px;
   height:14px;
-  min-width:10px;
-  box-sizing:border-box;
   padding:0;
-  border:1px solid #fff9;
-  border-radius:4px;
   touch-action:none;
   user-select:none;
+  background:transparent;
+  --ink:color-mix(in srgb,currentColor 80%,white);
+  --dot:8px;
 }
-.marker.point { height:11px; min-width:11px; border-radius:50%; transform:translateX(-50%); }
+/* Поднимаем яркость тёмных цветов только на шкале. */
+@supports (color:oklch(from red l c h)) {
+  .marker { --ink:oklch(from currentColor max(l, .62) c h); }
+}
+.marker.point {
+  height:11px;
+  min-width:11px;
+  border:1px solid #fff9;
+  border-radius:50%;
+  transform:translateX(-50%);
+  background:currentColor;
+}
 .marker.done { opacity:.5; }
-.draft-bar {
-  top:3px;
-  height:15px;
-  background:#ffbe50;
-  border-color:#ffdf9a;
+.draft-bar { top:3px; height:15px; color:#ffbe50; --ink:currentColor; }
+:is(.marker,.draft-bar) svg {
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  stroke:var(--ink);
+  stroke-width:2.5;
+  stroke-linecap:round;
 }
-.movable:enabled { cursor:grab; }
-.movable.dragging:enabled { cursor:grabbing; z-index:3; }
-.movable [data-edge] {
+:is(.marker,.draft-bar):not(.has-drawing) line {
+  stroke-dasharray:4 6;
+  stroke-dashoffset:4;
+}
+:is(.marker,.draft-bar) [data-edge] {
   position:absolute;
   top:-2px;
   bottom:-2px;
   width:10px;
   display:grid;
   place-items:center;
-  cursor:ew-resize;
   touch-action:none;
 }
-.movable [data-edge]::before {
+[data-edge=start] { left:-5px; }
+[data-edge=end] { right:-5px; }
+:is(.marker,.draft-bar) [data-edge]::before {
   content:"";
-  width:4px;
-  height:80%;
-  background:#fff;
-  border-radius:2px;
-  box-shadow:0 0 0 1px #17191f77;
+  width:var(--dot);
+  height:var(--dot);
+  border-radius:50%;
+  background:var(--ink);
+  box-shadow:0 0 0 1px #ffffffa6;
 }
-.movable [data-edge=start] { right:calc(100% - 3px); }
-.movable [data-edge=end] { left:calc(100% - 3px); }
-.movable [data-edge]:hover::before { background:#ffd36b; }
-.marker:is(:hover,:focus-visible,.dragging), .draft-bar:is(:hover,:focus-visible,.dragging) {
+.movable:enabled { cursor:grab; }
+.movable.dragging:enabled { cursor:grabbing; z-index:3; }
+.movable [data-edge] { cursor:ew-resize; }
+.movable [data-edge]:hover::before { box-shadow:0 0 0 1.5px white; }
+:is(.marker,.draft-bar):is(:hover,:focus-visible,.dragging) {
   opacity:1;
-  box-shadow:0 0 0 1px white;
+  --dot:10px;
   z-index:2;
 }
+:is(.marker,.draft-bar):is(:hover,:focus-visible,.dragging) svg { stroke-width:3.5; }
+.marker.point:hover { box-shadow:0 0 0 1px white; }
 #clock { font-family:Consolas,monospace; }
 
 @container (max-width:570px) {

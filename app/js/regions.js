@@ -254,9 +254,9 @@ mediaContainer.addEventListener('pointerup', event => {
     if (currentRegion && draftVisible()) {
       otherShapes = [...otherShapes,currentRegion].filter(shape=>shape !== (source || base));
     } else otherShapes = [];
-    pinDraft(true);
     region.weight = source?.weight || Number(weight.value);
     currentRegion = region;
+    pinDraft(true);
     selectTool(type === 'pen' ? 'pen' : null);
     commentInput.focus({preventScroll:true});
   }

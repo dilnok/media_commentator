@@ -93,7 +93,7 @@ async function checkFolderUpdates() {
     const files = mediaFiles;
     const batch = new Set(currentMediaFile ? [currentMediaFile] : []);
     for (let i=0;i<Math.min(24,files.length);i++) batch.add(files[mediaCursor++ % files.length]);
-    const replaced = [];
+    let replaced = false;
     await Promise.all([...batch].map(async media => {
       const handle = handles.get(media.name);
       if (!handle) return;
@@ -101,12 +101,12 @@ async function checkFolderUpdates() {
         const file = await handle.getFile();
         if (generation !== syncGeneration || files !== mediaFiles || busy()) return;
         media.handle = handle;
-        if (trackFile(media,file)) replaced.push(media.name);
+        if (trackFile(media,file)) replaced = true;
       } catch (error) {
         if (error.name === 'NotAllowedError') throw error;
       }
     }));
-    if (files === mediaFiles) notifyReplacements(replaced);
+    if (files === mediaFiles && replaced && alertsEnabled) playAlert();
   } catch (error) {
     if (generation === syncGeneration) syncStatus(false);
     console.warn('Проверка папки',error);
@@ -116,8 +116,3 @@ async function checkFolderUpdates() {
 setInterval(checkFolderUpdates,5000);
 window.addEventListener('focus',checkFolderUpdates);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) checkFolderUpdates(); });
-
-// Поддерживаем локальный запуск, пока открыта хотя бы одна вкладка.
-if (location.origin === 'http://127.0.0.1:47832') {
-  setInterval(()=>fetch('/ping',{cache:'no-store'}).catch(()=>{}),30000);
-}

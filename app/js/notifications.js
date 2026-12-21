@@ -1,33 +1,19 @@
-// Настройка оповещений хранится отдельно от разрешений браузера.
 const appTitle = document.title;
 const replacedNames = new Set();
 const showUpdated = byId('showUpdated');
 const notifyToggle = byId('notifyToggle');
-const localSound = location.protocol === 'file:' && window.Notification?.permission !== 'granted';
-const notifyKey = localSound ? 'mediaCommentator.soundReplacements' : 'mediaCommentator.notifyReplacements';
+const notifyKey = 'mediaCommentator.soundReplacements';
 let updatedOnly = false;
 let alertsEnabled = false;
-let desktopNotice = null;
 let hintTimeout;
 let alertAudio;
 try { alertsEnabled = localStorage.getItem(notifyKey) === 'on'; } catch {}
 
 function updateBell() {
-  const active = alertsEnabled && (localSound || window.Notification?.permission === 'granted');
-  const label = (active ? 'Выключить' : 'Включить') +
-    (localSound ? ' звуковой сигнал при замене файлов' : ' системные уведомления о замене файлов');
-  notifyToggle.setAttribute('aria-pressed',String(active));
+  const label = (alertsEnabled ? 'Выключить' : 'Включить') + ' звуковой сигнал при замене файлов';
+  notifyToggle.setAttribute('aria-pressed',String(alertsEnabled));
   notifyToggle.setAttribute('aria-label',label);
-  notifyToggle.title = label + (localSound ? '. Для уведомлений Windows откройте «Запуск.cmd».' : '');
-}
-function notifyHint(text) {
-  clearTimeout(hintTimeout);
-  byId('notifyHint').textContent = text;
-  hintTimeout = setTimeout(()=> { byId('notifyHint').textContent = ''; },10000);
-}
-function closeDesktopNotice() {
-  desktopNotice?.close();
-  desktopNotice = null;
+  notifyToggle.title = label;
 }
 function saveAlerts(enabled) {
   alertsEnabled = enabled;
@@ -53,83 +39,37 @@ function playAlert() {
   tone.start(t);
   tone.stop(t+.5);
 }
-if (localSound) {
-  // После перезагрузки аудио можно возобновить при первом действии пользователя.
-  const resume = () => {
-    if (alertsEnabled && alertAudio?.state !== 'running') prepareSound().catch(()=>saveAlerts(false));
-  };
-  document.addEventListener('pointerdown',resume);
-  document.addEventListener('keydown',resume);
+
+// После перезагрузки возобновляем звук при первом действии пользователя.
+function resumeAlertSound() {
+  if (alertsEnabled && alertAudio?.state !== 'running') prepareSound().catch(()=>saveAlerts(false));
 }
+document.addEventListener('pointerdown',resumeAlertSound);
+document.addEventListener('keydown',resumeAlertSound);
 
 notifyToggle.addEventListener('click',async()=>{
   notifyToggle.disabled = true;
+  clearTimeout(hintTimeout);
+  const hint = byId('notifyHint');
+  hint.textContent = '';
   try {
-    if (notifyToggle.getAttribute('aria-pressed') === 'true') {
-      closeDesktopNotice();
-      saveAlerts(false);
-      notifyHint('Оповещения о замене видны только во вкладке.');
-      return;
-    }
-    if (localSound) {
+    if (alertsEnabled) saveAlerts(false);
+    else {
       await prepareSound();
       saveAlerts(true);
       playAlert();
-      notifyHint('Включён звуковой сигнал. Для системных уведомлений закройте вкладку и запустите «Запуск.cmd» из папки программы.');
-      return;
     }
-    if (!window.Notification) throw Error();
-    const permission = Notification.permission === 'default'
-      ? await Notification.requestPermission() : Notification.permission;
-    if (permission !== 'granted' || Notification.permission !== 'granted') {
-      saveAlerts(false);
-      notifyHint(permission === 'denied'
-        ? 'Уведомления заблокированы. Разрешите их в настройках сайта в браузере.'
-        : 'Браузер не сохранил разрешение. Замены будут видны во вкладке.');
-      return;
-    }
-    saveAlerts(true);
-    notifyHint('Системные уведомления о замене файлов включены.');
   } catch {
     saveAlerts(false);
-    notifyHint('Оповещения недоступны. Замены будут видны во вкладке.');
+    hint.textContent = 'Не удалось включить звуковой сигнал.';
+    hintTimeout = setTimeout(()=> { hint.textContent = ''; },7000);
   } finally { notifyToggle.disabled = false; }
 });
 updateBell();
-window.addEventListener('focus',updateBell);
-window.addEventListener('pagehide',closeDesktopNotice);
-if (!localSound && navigator.permissions) {
-  navigator.permissions.query({name:'notifications'}).then(status=>{
-    status.onchange = updateBell;
-  }).catch(()=>{});
-}
-
-function notifyReplacements(names) {
-  if (!names.length || !alertsEnabled) return;
-  if (localSound) { playAlert(); return; }
-  if (window.Notification?.permission !== 'granted') { updateBell(); return; }
-  const failed = () => notifyHint('Не удалось показать системное уведомление. Проверьте разрешения браузера и Windows.');
-  try {
-    const folder = selectedFolderHandle;
-    const body = names.length === 1 ? names[0] : 'Обновлено файлов: ' + names.length + ' · ' + names.slice(0,2).join(', ');
-    closeDesktopNotice();
-    const notice = new Notification('Замена файлов · ' + folder.name,{body});
-    desktopNotice = notice;
-    notice.onclick = () => {
-      window.focus();
-      if (selectedFolderHandle === folder && replacedNames.size && !overlayActive()) setUpdatedOnly(true);
-      notice.close();
-    };
-    notice.onerror = failed;
-  } catch { failed(); }
-}
 
 function updateReplacementSummary() {
   const count = replacedNames.size;
-  if (!count) {
-    updatedOnly = false;
-    closeDesktopNotice();
-  }
+  if (!count) updatedOnly = false;
   byId('replacedFiles').hidden = !count;
   byId('replacementCount').textContent = count ? 'Обновлено файлов: ' + count : '';
   showUpdated.setAttribute('aria-pressed',String(updatedOnly));
@@ -160,7 +100,6 @@ function markReplacement(media) {
 function resetReplacementSummary(refresh) {
   if (!refresh) {
     replacedNames.clear();
-    closeDesktopNotice();
   } else {
     const present = new Set(mediaFiles.map(media=>media.name));
     for (const name of replacedNames) if (!present.has(name)) replacedNames.delete(name);
