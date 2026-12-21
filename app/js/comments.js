@@ -1,14 +1,12 @@
 let commentsData = Object.create(null);
 let reviewStore;
 let saving = false;
-let isDrawingMode = false;
 let currentRegion = null;
 const commentInput = document.getElementById('commentInput');
 const sendCommentButton = document.getElementById('sendCommentButton');
 const commentsList = document.getElementById('commentsList');
 const commenterNameInput = document.getElementById('commenterNameInput');
 const commenterColorSelect = document.getElementById('commenterColorSelect');
-const drawRegionButton = document.getElementById('drawRegionButton');
 const saveStatus = document.getElementById('saveStatus');
 
 function message(text, error = false) {
@@ -19,7 +17,9 @@ function message(text, error = false) {
 function updateControls() {
   const busy = saving || loadingFolder;
   commentInput.disabled = sendCommentButton.disabled = busy || !currentMediaFile;
-  drawRegionButton.disabled = commentInput.disabled || !mediaReady;
+  for (const button of document.querySelectorAll('#annotationBar button, #annotationBar input')) {
+    button.disabled = commentInput.disabled || !mediaReady;
+  }
   selectFolderButton.disabled = grantPermissionButton.disabled = busy;
   refreshButton.disabled = busy || !selectedFolderHandle;
   commenterNameInput.disabled = commenterColorSelect.disabled = saving;
@@ -28,32 +28,16 @@ function updateControls() {
   }
 }
 
-function setDrawing(active) {
-  isDrawingMode = active;
-  drawRegionButton.classList.toggle('active', active || !!currentRegion);
-  drawRegionButton.title = currentRegion || active ? 'Отменить выделение' : 'Нарисовать область для комментария';
-  commentCanvas.style.pointerEvents = active ? 'auto' : 'none';
-  commentInput.placeholder = active ? 'Выделите область мышью…' :
-    currentRegion ? 'Область выбрана. Введите комментарий…' : 'Введите комментарий…';
-}
-
 function clearDraft() {
   commentInput.value = '';
-  currentRegion = null;
-  setDrawing(false);
+  resetDraftTime();
+  clearShape();
   message('');
 }
 
 function allowDiscard() {
   return !(commentInput.value || currentRegion) || confirm('Удалить черновик и продолжить?');
 }
-
-drawRegionButton.addEventListener('click', () => {
-  const start = !isDrawingMode && !currentRegion;
-  currentRegion = null;
-  setDrawing(start);
-  redrawAllRegions();
-});
 
 async function persist(change, sent = false) {
   if (saving || loadingFolder || !reviewStore) return;
@@ -79,7 +63,7 @@ async function persist(change, sent = false) {
   redrawAllRegions();
   if (sent) {
     commentsList.scrollTop = commentsList.scrollHeight;
-    commentInput.focus();
+    commentInput.blur();
   }
 }
 
@@ -93,6 +77,11 @@ async function save() {
     commentColor: '#000000',
     timestamp: new Date().toISOString()
   };
+  if (stroke) return;
+  if (isVideo() && mediaReady) {
+    pinDraft();
+    if (withTime.checked) comment.time = draftTime;
+  }
   if (currentRegion) comment.region = currentRegion;
   await persist(() => reviewStore.add(currentMediaFile.name, comment), true);
 }
@@ -126,6 +115,14 @@ function renderComments() {
     const text = document.createElement('span');
     text.textContent = comment.text;
     text.style.color = comment.commentColor;
+    if (timed(comment)) {
+      const badge = document.createElement('button');
+      badge.className = 'timecode';
+      badge.textContent = formatTime(comment.time);
+      badge.title = 'Перейти к кадру';
+      badge.addEventListener('click', () => jumpTo(comment));
+      content.append(badge);
+    }
     content.append(name, text);
     if (comment.region) {
       const icon = document.createElement('span');
@@ -158,6 +155,7 @@ function renderComments() {
     item.append(content, group);
     commentsList.append(item);
   }
+  renderMarkers();
   commentsList.scrollTop = position;
   updateAuthorActions();
 }

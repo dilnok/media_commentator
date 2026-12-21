@@ -35,10 +35,13 @@ async function loadFolder(folder, refresh = false) {
     loadingStatus.textContent = 'Обновление отменено';
     return false;
   }
-  if (!previous) clearDraft();
-  resetMedia();
+  const restore = previous && isVideo() ? videoPlayer.currentTime : null;
+  if (!previous) {
+    clearDraft();
+    resetMedia();
+  }
   selectedFolderHandle = folder;
-  document.title = folder.name + ' · Медиа Комментатор 2.3';
+  document.title = folder.name + ' · Медиа Комментатор 2.4';
   reviewStore = store;
   commentsData = store.byMedia();
   mediaFiles = files;
@@ -46,7 +49,7 @@ async function loadFolder(folder, refresh = false) {
     '. Проверьте файлы и нажмите «Обновить».' : '';
   mediaList.replaceChildren(...files.map(createMediaListItem));
   updateListState();
-  if (previous) await selectMedia(previous, true);
+  if (previous) await selectMedia(previous, true, restore);
   else {
     renderComments();
     emptyView.textContent = files.length ? 'Откройте файл из списка' : 'В этой папке нет поддерживаемых медиафайлов';
@@ -143,6 +146,7 @@ function metadata(file, type) {
 
 function resetMedia() {
   selection++;
+  hidePlayer();
   if (!commentInput.value && !currentRegion) message('');
   currentMediaFile = null;
   mediaReady = false;
@@ -151,6 +155,7 @@ function resetMedia() {
   for (const element of [videoPlayer, imageViewer]) {
     element.onerror = element.onload = element.onloadeddata = null;
     element.style.display = 'none';
+    element.style.width = '';
     element.removeAttribute('src');
   }
   videoPlayer.load();
@@ -160,11 +165,11 @@ function resetMedia() {
   emptyView.hidden = false;
   emptyView.textContent = 'Открываем файл…';
   cancelStroke();
-  setDrawing(false);
+  selectTool(null);
   resetTransform();
 }
 
-async function selectMedia(media, keepDraft = false) {
+async function selectMedia(media, keepDraft = false, restoreTime = null) {
   if (!keepDraft) clearDraft();
   resetMedia();
   const version = selection;
@@ -177,6 +182,7 @@ async function selectMedia(media, keepDraft = false) {
   const fail = () => {
     if (selection !== version) return;
     mediaReady = false;
+    hidePlayer();
     element.style.display = 'none';
     toolbar.hidden = commentCanvas.hidden = true;
     emptyView.hidden = false;
@@ -194,11 +200,12 @@ async function selectMedia(media, keepDraft = false) {
       mediaReady = true;
       toolbar.hidden = commentCanvas.hidden = false;
       resetTransform();
+      showPlayer(restoreTime);
       resizeCanvasToMedia();
       updateControls();
     };
     previewUrl = URL.createObjectURL(file);
     element.src = previewUrl;
-    if (video) videoPlayer.play().catch(() => {});
+    if (video && restoreTime == null && !commentInput.value && !currentRegion) videoPlayer.play().catch(() => {});
   } catch { fail(); }
 }

@@ -41,7 +41,9 @@ document.getElementById('zoom1to1Button').addEventListener('click', () => {
 });
 
 mediaContainer.addEventListener('pointerdown', event => {
-  if (!mediaReady || isDrawingMode || event.button !== 0 || toolbar.contains(event.target) || pan) return;
+  if (!mediaReady || event.defaultPrevented || stroke || pan ||
+      (event.button !== 1 && (event.button !== 0 || tool))) return;
+  if (event.button === 1) event.preventDefault();
   pan = {id:event.pointerId, x:event.clientX - originX, y:event.clientY - originY};
   event.target.setPointerCapture(event.pointerId);
 });
@@ -58,7 +60,3 @@ mediaContainer.addEventListener('wheel', event => {
   adjustZoom(event.deltaY > 0 ? 1/1.1 : 1.1, event);
 }, {passive:false});
 
-videoPlayer.addEventListener('dblclick', () => {
-  if (videoPlayer.paused) videoPlayer.play().catch(() => message('Не удалось запустить видео.', true));
-  else videoPlayer.pause();
-});
