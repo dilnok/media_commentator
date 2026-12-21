@@ -53,6 +53,7 @@ async function persist(change, sent = false) {
   syncGeneration++;
   saving = true;
   updateControls();
+  const origin = sent && !draftTrack.hidden ? draftBar.getBoundingClientRect() : null;
   message('Сохранение…');
   try {
     await change();
@@ -61,6 +62,7 @@ async function persist(change, sent = false) {
   } catch (error) {
     const detail = error.name === 'NotAllowedError' ? 'Разрешите запись в папку.' : error.message;
     message('Не сохранено. ' + detail, true);
+    if (sent) motion.shake();
     renderMarkers();
     redrawAllRegions();
     console.error(error);
@@ -78,17 +80,21 @@ async function persist(change, sent = false) {
     if (!pending.size) unread.delete(name);
   }
   updateListState();
-  renderComments();
+  renderComments(true);
   redrawAllRegions();
   if (sent) {
     const added = commentsData[currentMediaFile.name].comments.find(c=>c.id === sent.id);
-    if (added) scrollToNote(added);
+    if (added) {
+      scrollToNote(added);
+      motion.sent(added,origin);
+    }
     commentInput.blur();
   }
 }
 
 async function save() {
-  if (saving || loadingFolder || !currentMediaFile || !commentInput.value.trim() || !requireName()) return;
+  if (saving || loadingFolder || !currentMediaFile) return;
+  if (!commentInput.value.trim() || !requireName()) return motion.shake();
   const comment = {
     id: 'comment-' + crypto.randomUUID(),
     name: profileName(),
@@ -183,9 +189,10 @@ function orderDiscussion(list) {
 function scrollToNote(c) {
   const item = commentItems.get(c);
   if (!item) return;
-  commentsList.scrollTop += item.getBoundingClientRect().top - commentsList.getBoundingClientRect().top -
-    (commentsList.clientHeight - item.offsetHeight)/2;
-  item.animate([{backgroundColor:'#ffe0e7'},{backgroundColor:'transparent'}],{duration:900});
+  if (!commentsList.clientHeight) return;
+  commentsList.scrollTo({top:item.offsetTop - (commentsList.clientHeight - item.offsetHeight)/2,
+    behavior:motion.enabled()?'smooth':'instant'});
+  motion.flash(item,c.color);
 }
 
 function noteButton(className,title,icon,click) {
@@ -198,13 +205,15 @@ function noteButton(className,title,icon,click) {
   return button;
 }
 
-function renderComments() {
+function renderComments(animate = false) {
+  const before = animate && motion.enabled() && motion.rows(commentsList,motion.notes());
   const position = commentsList.scrollTop;
   const list = commentsData[currentMediaFile?.name]?.comments ?? [];
   commentsList.replaceChildren();
   commentItems.clear();
   hovered = null;
-  byId('discussionCount').textContent = list.length;
+  if (animate) motion.count(byId('discussionCount'),list.length);
+  else byId('discussionCount').textContent = list.length;
   commentsList.dataset.empty = currentMediaFile ? 'Пока нет комментариев' : 'Выберите файл для обсуждения';
   for (const {c,depth,parent} of orderDiscussion(list)) {
     const item = document.createElement('article');
@@ -285,6 +294,7 @@ function renderComments() {
   commentsList.scrollTop = position;
   updateAuthorActions();
   updateUnread();
+  if (before) motion.rearrange(before,motion.notes(),true);
 }
 
 window.addEventListener('beforeunload', event => {

@@ -34,7 +34,8 @@ function setupWorkspace(folder,key,refresh) {
   syncStatus(true);
 }
 
-function filterFiles() {
+function filterFiles(animate=false) {
+  const before = animate && motion.enabled() && motion.rows(mediaList.parentElement,motion.files());
   const term = fileQuery.value.trim().toLocaleLowerCase();
   const mode = fileFilter.value;
   let visible = 0;
@@ -48,10 +49,11 @@ function filterFiles() {
   }
   byId('noMatch').hidden = !mediaFiles.length || visible > 0;
   updateFileNavigation();
+  if (before) motion.rearrange(before,motion.files());
 }
 function applyFileFilters() {
   if (updatedOnly) setUpdatedOnly(false);
-  else filterFiles();
+  else filterFiles(true);
 }
 fileQuery.addEventListener('input',applyFileFilters);
 fileFilter.addEventListener('change',applyFileFilters);
@@ -66,6 +68,7 @@ function trackFile(media,file) {
   if (old !== undefined) {
     replacedNames.add(media.name);
     markReplacement(media);
+    motion.wave(media.item);
     updateReplacementSummary();
     if (updatedOnly) filterFiles();
     if (currentMediaFile === media) showReplacement();
@@ -87,7 +90,7 @@ function fadeReplacement(manual = false) {
   const animation = changes.animate([
     {opacity:1, height:changes.offsetHeight + 'px', overflow:'hidden'},
     {opacity:0, height:'0px', paddingBlock:'0px', overflow:'hidden'}
-  ],{duration:200,easing:'ease-out',fill:'forwards'});
+  ],{duration:motion.enabled() ? 200 : 0,easing:'ease-out',fill:'forwards'});
   replacementFade = animation;
   animation.onfinish = () => {
     if (replacementFade !== animation || currentMediaFile !== media) return;

@@ -74,8 +74,8 @@ function createMediaListItem(media) {
   li.querySelector('strong').textContent = media.name;
   const icon = document.createElement('span');
   icon.className = 'file-icon';
-  icon.innerHTML = media.type === 'video' ? '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>' :
-    '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15" cy="9" r="1"/></svg>';
+  icon.innerHTML = media.type === 'video' ? '<svg viewBox="0 0 24 24"><path d="M7 5h10C21 5 21 5 21 9v6c0 4 0 4-4 4H7c-4 0-4 0-4-4V9c0-4 0-4 4-4Z"/><path d="M10 9l5 3-5 3z"/></svg>' :
+    '<svg viewBox="0 0 24 24"><path d="M7 4h10c4 0 4 0 4 4v8c0 4 0 4-4 4H7c-4 0-4 0-4-4V8c0-4 0-4 4-4Z"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15" cy="9" r="1"/></svg>';
   li.prepend(icon);
   media.changed = document.createElement('span');
   media.changed.className = 'change-label';
@@ -83,6 +83,7 @@ function createMediaListItem(media) {
   li.querySelector('.media-info-container').append(media.changed);
   media.item = li;
   media.check = li.querySelector('button');
+  media.check.innerHTML = motion.checkSvg;
   media.count = li.querySelector('.comment-count');
   media.check.addEventListener('click', event => {
     event.stopPropagation();
@@ -110,12 +111,15 @@ function chooseMedia(media, discard = false) {
 function updateListState() {
   for (const media of mediaFiles) {
     const row = commentsData[media.name];
-    media.check.textContent = row?.completed ? '✓' : '';
+    const wasDone = media.check.getAttribute('aria-pressed');
     media.check.setAttribute('aria-pressed',String(!!row?.completed));
     media.check.setAttribute('aria-label','Выполнено · ' + media.name);
     media.item.classList.toggle('completed', !!row?.completed);
+    if (wasDone !== null && (wasDone==='true') !== !!row?.completed)
+      motion.status(media.check,!!row?.completed);
     media.item.classList.toggle('selected', media === currentMediaFile);
-    media.count.textContent = row?.comments.length || '';
+    if (wasDone===null) media.count.textContent = row?.comments.length || '';
+    else motion.count(media.count,row?.comments.length || '');
   }
   filterFiles();
 }
@@ -133,7 +137,10 @@ async function loadMetadata(files) {
         if (files !== mediaFiles) return;
         trackFile(media,file);
         const info = await metadata(file,media.type);
-        if (fileStamp(file) === knownFiles.get(media.name)) label.textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + info;
+        if (fileStamp(file) === knownFiles.get(media.name)) {
+          label.textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + info;
+          if (label.offsetWidth) motion.appear(label,200);
+        }
       } catch {
         label.textContent = 'Не удалось прочитать данные';
         failed++;
@@ -176,6 +183,9 @@ function metadata(file, type) {
 }
 
 function resetMedia() {
+  motion.stopView();
+  toolbar.querySelector(':scope > .marker')?.remove();
+  resetInk();
   selection++;
   hidePlayer();
   if (!commentInput.value && !currentRegion) message('');
@@ -202,6 +212,7 @@ function resetMedia() {
 }
 
 async function selectMedia(media, keepDraft = false, restoreTime = null, replacing = false) {
+  const previous = currentMediaFile;
   if (!keepDraft) clearDraft();
   resetMedia();
   const version = selection;
@@ -212,6 +223,7 @@ async function selectMedia(media, keepDraft = false, restoreTime = null, replaci
   }
   renderComments();
   updateListState();
+  if (!overlayActive()) motion.shift(previous?.item,media.item);
   updateControls();
   const video = media.type === 'video';
   const element = video ? videoPlayer : imageViewer;
@@ -246,6 +258,7 @@ async function selectMedia(media, keepDraft = false, restoreTime = null, replaci
       resetTransform();
       showPlayer(restoreTime);
       resizeCanvasToMedia();
+      motion.appear(mediaContainer,135);
       updateControls();
     };
     previewUrl = URL.createObjectURL(file);

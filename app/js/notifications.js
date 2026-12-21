@@ -58,6 +58,7 @@ notifyToggle.addEventListener('click',async()=>{
       await prepareSound();
       saveAlerts(true);
       playAlert();
+      motion.rock(notifyToggle.querySelector('svg'));
     }
   } catch {
     saveAlerts(false);
@@ -79,8 +80,8 @@ function updateReplacementSummary() {
 function setUpdatedOnly(enabled) {
   updatedOnly = enabled;
   updateReplacementSummary();
-  filterFiles();
   mediaList.parentElement.scrollTop = 0;
+  filterFiles(true);
 }
 showUpdated.addEventListener('click',()=>setUpdatedOnly(!updatedOnly));
 byId('clearUpdated').addEventListener('click',()=>{

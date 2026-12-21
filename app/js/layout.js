@@ -116,6 +116,7 @@ quickName.addEventListener('keydown',event => {
 });
 
 function updateViewLayout() {
+  motion.stopView();
   endResize(false);
   const overlay = overlayActive();
   document.querySelector('.sidebar').inert = overlay;

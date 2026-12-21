@@ -194,7 +194,7 @@ button:disabled { opacity:.48; cursor:default; }
 .discussion-header strong { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; }
 #currentTitle { font-size:12px; margin-left:auto; color:var(--muted); min-width:0; }
 #newReplies { flex:none; font-size:12px; color:var(--primary-color); font-weight:600; }
-.comments-list { flex:1; min-height:0; overflow-y:auto; padding-inline:15px; }
+.comments-list { position:relative; flex:1; min-height:0; overflow-y:auto; padding-inline:15px; }
 .comments-list:empty::before { content:attr(data-empty); color:var(--muted); display:block; padding:14px 0; font-size:13px; }
 .comment {
   display:flex;

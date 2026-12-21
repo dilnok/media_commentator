@@ -4,6 +4,7 @@ let draftRange = null;
 let rangeDrag = null;
 const draftTrack = byId('draftTrack');
 const markerRail = byId('markers');
+const markerItems = new Map();
 const hasRange = c => Number.isFinite(c.endTime) && c.endTime > c.time;
 const rangeLabel = c => formatTime(c.time) + (hasRange(c) ? ' – ' + formatTime(c.endTime) : '');
 const inRange = r => videoPlayer.currentTime >= r.time - .000001 && videoPlayer.currentTime <= r.endTime + .000001;
@@ -208,6 +209,7 @@ draftTrack.append(draftBar);
 function renderMarkers() {
   if (rangeDrag) return;
   markerRail.replaceChildren();
+  markerItems.clear();
   markerRail.style.height = '0px';
   if (!isVideo() || !mediaReady || !duration()) return;
   const list = (commentsData[currentMediaFile.name]?.comments ?? []).filter(timed).sort((a,b)=>a.time-b.time);
@@ -220,6 +222,9 @@ function renderMarkers() {
     if (lane < 0) lane = ends.length;
     ends[lane] = Math.max(start+10,end)+24;
     const bar = makeBar(comment);
+    markerItems.set(comment,bar);
+    bar.addEventListener('mouseenter',()=>highlight(comment));
+    bar.addEventListener('mouseleave',()=>{ if (hovered===comment && !rangeDrag) highlight(null); });
     bar.style.top = (lane*18+2)+'px';
     markerRail.append(bar);
   }

@@ -38,7 +38,7 @@ function syncPlayback(continuous = false) {
     const label = videoPlayer.paused ? 'Воспроизвести' : 'Пауза';
     byId('play').title = label + ' (Пробел)';
     byId('play').setAttribute('aria-label',label);
-    byId('playIcon').setAttribute('d',videoPlayer.paused ? 'M6 4v16l13-8z' : 'M6 4h4v16H6zM14 4h4v16h-4z');
+    byId('play').classList.toggle('playing',!videoPlayer.paused);
   }
   seek.value = current;
   seek.style.setProperty('--played', (100*current/seek.max) + '%');
@@ -225,11 +225,13 @@ filePicker.addEventListener('change',()=>{
 function setExpanded(expanded) {
   const button = byId('expandTab');
   if (expanded === viewer.classList.contains('expanded')) return;
+  const before = motion.viewBefore();
   viewer.classList.toggle('expanded',expanded);
   button.setAttribute('aria-pressed',String(expanded));
   button.textContent = expanded ? 'Свернуть' : 'На всю вкладку';
   button.title = expanded ? 'Вернуться к комментариям (Esc)' : 'Развернуть на всю вкладку (T)';
   updateViewLayout();
+  motion.viewAfter(before,expanded);
 }
 byId('expandTab').addEventListener('click',()=>setExpanded(!viewer.classList.contains('expanded')));
 imageViewer.addEventListener('dblclick',()=>{ if (!document.fullscreenElement) setExpanded(!viewer.classList.contains('expanded')); });

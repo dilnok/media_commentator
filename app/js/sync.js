@@ -14,7 +14,10 @@ function syncStatus(ok) {
 
 function updateUnread() {
   for (const media of mediaFiles) {
-    media.item.classList.toggle('unread',!!unread.get(media.name)?.size);
+    const count = unread.get(media.name)?.size || 0;
+    media.item.classList.toggle('unread',!!count);
+    if (count > (media.lastUnread || 0)) motion.pulse(media.count);
+    media.lastUnread = count;
   }
   const button = byId('newReplies');
   const count = unread.get(currentMediaFile?.name)?.size || 0;
@@ -84,7 +87,7 @@ async function checkFolderUpdates() {
       commentsData = rows;
       folderWarning.textContent = next.invalid.size ? 'Не удалось прочитать: ' + [...next.invalid].join(', ') : '';
       updateListState();
-      renderComments();
+      renderComments(true);
       redrawAllRegions();
     }
     syncStatus(true);

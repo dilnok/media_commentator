@@ -14,9 +14,11 @@ function rememberShape() {
 }
 function restoreShape(from,to) {
   if (!from.length || stroke || saving) return;
+  resetInk();
   to.push(snapshot());
   const previous = from.pop();
   currentRegion = previous.region;
+  if (currentRegion) inkEffect('handles',currentRegion,150);
   otherShapes = previous.others;
   if (currentRegion && !draftRange && previous.range && rangeMode && isVideo()) {
     draftRange = previous.range;
@@ -87,16 +89,19 @@ function pen(points, base) {
 }
 
 function selectTool(next) {
+  const oldButton=document.querySelector('[data-tool].active');
   tool = next;
   for (const button of tools) {
     const active = button.dataset.tool === tool;
     button.classList.toggle('active',active);
     button.setAttribute('aria-pressed',String(active));
   }
+  motion.shift(oldButton,document.querySelector('[data-tool].active'));
   byId('removeShape').hidden = !(tool || currentRegion);
   byId('undoShape').hidden = !shapeHistory.length;
   byId('redoShape').hidden = !redoHistory.length;
   if (currentRegion && !next) weight.value = String(currentRegion.weight || 2);
+  document.querySelector('.weight-sample').style.setProperty('--weight',weight.value+'px');
   byId('drawHint').textContent = tool === 'pen' && currentRegion?.kind === 'pen'
     ? 'Добавьте штрих · Esc — закончить рисунок' : tool ? 'Проведите по кадру · Esc — отменить' :
     currentRegion ? 'Тяните за рисунок или его узлы · Esc — убрать' : 'Shift + перетаскивание — рамка';
@@ -109,6 +114,7 @@ function cancelStroke() {
 }
 
 function clearShape() {
+  resetInk();
   shapeHistory.length = 0;
   redoHistory.length = 0;
   otherShapes = [];
@@ -131,6 +137,7 @@ function removeSelectedShape() {
   if (saving || stroke) return;
   if (currentRegion) {
     rememberShape();
+    if (draftVisible()) inkEffect('remove',currentRegion,150,{color:commenterColorSelect.value});
     currentRegion = otherShapes.at(-1) || null;
     otherShapes = otherShapes.slice(0,-1);
   }
@@ -142,9 +149,12 @@ byId('removeShape').addEventListener('click',removeSelectedShape);
 byId('undoShape').addEventListener('click',()=>restoreShape(shapeHistory,redoHistory));
 byId('redoShape').addEventListener('click',()=>restoreShape(redoHistory,shapeHistory));
 weight.addEventListener('change',()=>{
+  document.querySelector('.weight-sample').style.setProperty('--weight',weight.value+'px');
   if (!currentRegion || stroke || (tool && tool!=='pen')) return;
   rememberShape();
+  const previous=currentRegion.weight || 2;
   currentRegion = {...currentRegion,weight:Number(weight.value)};
+  inkEffect('weight',currentRegion,150,{previous});
   selectTool(tool);
   redrawAllRegions();
 });
@@ -233,6 +243,7 @@ mediaContainer.addEventListener('pointermove', event => {
     return;
   }
   const action = actionAt(p,event.shiftKey);
+  hoverHandle(action?.source===currentRegion && action.type==='resize' ? action.i : -1);
   mediaContainer.style.cursor = action?.cursor || 'grab';
   const list = commentsData[currentMediaFile.name]?.comments ?? [];
   highlight(action ? null : list.find(c => c.region && regionVisible(c) &&
@@ -256,6 +267,8 @@ mediaContainer.addEventListener('pointerup', event => {
     } else otherShapes = [];
     region.weight = source?.weight || Number(weight.value);
     currentRegion = region;
+    hotHandle=-1;
+    if (!source) inkEffect('handles',region,150);
     pinDraft(true);
     selectTool(type === 'pen' ? 'pen' : null);
     commentInput.focus({preventScroll:true});
@@ -265,22 +278,78 @@ mediaContainer.addEventListener('pointerup', event => {
 mediaContainer.addEventListener('lostpointercapture', event => {
   if (stroke?.id === event.pointerId) cancelStroke();
 });
-mediaContainer.addEventListener('pointerleave', () => highlight(null));
+mediaContainer.addEventListener('pointerleave', () => { hoverHandle(-1); highlight(null); });
 
 function highlight(comment) {
   if (hovered === comment) return;
   hovered = comment;
+  if (comment?.region) inkEffect('light',comment,380);
   commentsList.querySelector('.highlighted')?.classList.remove('highlighted');
   commentItems.get(comment)?.classList.add('highlighted');
   redrawAllRegions();
 }
 
-function drawShape(r,color,active,draft=false) {
+// Краткие эффекты рисуем тем же холстом в координатах исходного кадра.
+// Анимации не входят в историю действий и не записываются в JSON.
+const inkEffects = new Map();
+let inkFrame = 0;
+let hotHandle = -1;
+function inkEffect(key,shape,ms,extra={}) {
+  if (!motion.enabled() || !mediaReady) return;
+  inkEffects.set(key,{shape,start:performance.now(),ms,progress:0,...extra});
+  if (!inkFrame) inkFrame=requestAnimationFrame(advanceInk);
+}
+function advanceInk(now) {
+  inkFrame=0;
+  if (!motion.enabled() || !mediaReady) inkEffects.clear();
+  for (const [key,effect] of inkEffects) {
+    effect.progress=clamp((now-effect.start)/effect.ms);
+    if (effect.progress>=1) inkEffects.delete(key);
+  }
+  redrawAllRegions();
+  if (inkEffects.size) inkFrame=requestAnimationFrame(advanceInk);
+}
+function resetInk() {
+  cancelAnimationFrame(inkFrame);
+  inkFrame=0;
+  inkEffects.clear();
+  hotHandle=-1;
+}
+function hoverHandle(index) {
+  if (index===hotHandle) return;
+  const previous=hotHandle;
+  hotHandle=index;
+  inkEffect('hover',currentRegion,110,{previous});
+  redrawAllRegions();
+}
+
+// Углы рамки приближают суперэллипс четырьмя кривыми Безье.
+function boxPath(x,y,w,h) {
+  const r=Math.min(w/2,h/2,6/scale), k=r*.09, right=x+w, bottom=y+h;
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(right-r,y);
+  ctx.bezierCurveTo(right-k,y,right,y+k,right,y+r);
+  ctx.lineTo(right,bottom-r);
+  ctx.bezierCurveTo(right,bottom-k,right-k,bottom,right-r,bottom);
+  ctx.lineTo(x+r,bottom);
+  ctx.bezierCurveTo(x+k,bottom,x,bottom-k,x,bottom-r);
+  ctx.lineTo(x,y+r);
+  ctx.bezierCurveTo(x,y+k,x+k,y,x+r,y);
+  ctx.closePath();
+}
+
+function drawShape(r,color,active,draft=false,lit=false) {
   const {width:w,height:h} = commentCanvas;
   const x = r.x*w, y = r.y*h, width = r.width*w, height = r.height*h;
   ctx.save();
   ctx.strokeStyle = color;
-  const sizePx = [2,4,6].includes(r.weight) ? r.weight : 2;
+  let sizePx = [2,4,6].includes(r.weight) ? r.weight : 2;
+  const changing=inkEffects.get('weight');
+  if (changing?.shape===r) sizePx+=(changing.previous-sizePx)*(1-changing.progress);
+  if (lit) {
+    ctx.shadowColor=color;
+    ctx.shadowBlur=9*Math.sin(Math.PI*inkEffects.get('light').progress);
+  }
   ctx.lineWidth = (sizePx + (active ? 1 : 0))/scale;
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -308,7 +377,7 @@ function drawShape(r,color,active,draft=false) {
     }
   } else {
     if (!active) ctx.setLineDash([9/scale,5/scale]);
-    ctx.roundRect(x,y,width,height,4/scale);
+    boxPath(x,y,width,height);
   }
   // Двойной контур сохраняет контраст и на чёрном, и на светлом фоне.
   ctx.save();
@@ -320,9 +389,14 @@ function drawShape(r,color,active,draft=false) {
   if (draft && !tool) {
     ctx.fillStyle = '#fff';
     ctx.lineWidth = 2/scale;
-    for (const handle of handles(r)) {
+    const show=inkEffects.get('handles'), hover=inkEffects.get('hover');
+    const growth=show?.shape===r ? 1-(1-show.progress)**3 : 1;
+    ctx.globalAlpha=growth;
+    for (const [i,handle] of handles(r).entries()) {
+      const t=hover?.shape===r ? hover.progress : 1;
+      const focus=i===hotHandle ? t : i===hover?.previous ? 1-t : 0;
       ctx.beginPath();
-      ctx.arc(handle.x*w,handle.y*h,4/scale,0,Math.PI*2);
+      ctx.arc(handle.x*w,handle.y*h,(4+2*focus)*growth/scale,0,Math.PI*2);
       ctx.fill();
       ctx.stroke();
     }
@@ -335,7 +409,8 @@ function redrawAllRegions() {
   if (!mediaReady) return;
   for (const comment of commentsData[currentMediaFile.name]?.comments ?? []) {
     if (comment.region && regionVisible(comment)) {
-      for (const r of savedShapes(comment)) drawShape(r,comment.color,comment===hovered);
+      for (const r of savedShapes(comment)) drawShape(r,comment.color,comment===hovered,false,
+        comment===hovered && inkEffects.get('light')?.shape===comment);
     }
   }
   if (draftVisible()) {
@@ -343,6 +418,13 @@ function redrawAllRegions() {
       if (stroke?.region && (r===stroke.source || r===stroke.base)) continue;
       drawShape(r,commenterColorSelect.value,true,!stroke && r===currentRegion);
     }
+  }
+  const removed=inkEffects.get('remove');
+  if (removed) {
+    ctx.save();
+    ctx.globalAlpha=1-removed.progress;
+    drawShape(removed.shape,removed.color,true);
+    ctx.restore();
   }
   if (stroke?.region) drawShape(stroke.region,commenterColorSelect.value,true);
 }

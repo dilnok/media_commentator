@@ -64,7 +64,10 @@ selectFolderButton.addEventListener('click', () => navigate(async () => {
 }));
 
 refreshButton.addEventListener('click', () => navigate(async () => {
-  if (selectedFolderHandle) await loadFolder(selectedFolderHandle, true);
+  if (!selectedFolderHandle) return;
+  refreshButton.classList.add('refreshing');
+  try { await loadFolder(selectedFolderHandle,true); }
+  finally { refreshButton.classList.remove('refreshing'); }
 }));
 
 function initializeFromUrl() {

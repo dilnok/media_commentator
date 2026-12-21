@@ -4,9 +4,10 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Медиа Комментатор 2.10</title>
+  <title>Медиа Комментатор 2.10.1</title>
   <!-- Подключение CSS стилей -->
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/motion.css">
 </head>
 <body>
   <div id="permission-banner" class="permission-banner" style="display: none;">
@@ -17,8 +18,8 @@
     <!-- Боковая панель -->
     <div class="sidebar">
       <header class="brand">
-        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--primary-color)"/><path d="M7 10a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-6 4v-4a3 3 0 0 1-3-3z" fill="#fff"/><path d="m14 11 6 3.5-6 3.5z" fill="var(--primary-color)"/></svg>
-        <strong>Медиа Комментатор</strong><small>2.10</small>
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M7 10a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-6 4v-4a3 3 0 0 1-3-3z" fill="#fff"/><path d="m14 11 6 3.5-6 3.5z" fill="var(--primary-color)"/></svg>
+        <strong>Медиа Комментатор</strong><small>2.10.1</small>
         <button id="notifyToggle" aria-pressed="false" aria-label="Звуковой сигнал при замене файлов">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 9a6 6 0 0 1 12 0c0 6 3 6 3 8H3c0-2 3-2 3-8Zm4 11q2 2 4 0"/>
@@ -103,7 +104,7 @@
           <div class="controls">
             <div id="transport" hidden>
               <button id="prevFrame" title="Кадр назад (←)" aria-label="Кадр назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></button>
-              <button id="play" title="Воспроизвести (Пробел)" aria-label="Воспроизвести"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M6 4v16l13-8z"/></svg></button>
+              <button id="play" title="Воспроизвести (Пробел)" aria-label="Воспроизвести"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M6 4 L12.5 8 L12.5 16 L6 20 Z M12.5 8 L19 12 L19 12 L12.5 16 Z"/></svg></button>
               <button id="nextFrame" title="Кадр вперёд (→)" aria-label="Кадр вперёд"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
               <output id="clock">00:00.000</output>
               <button id="mute" title="Звук (M)" aria-label="Звук"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="soundIcon" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
@@ -158,10 +159,11 @@
               <button id="draftClock" title="Перейти к началу диапазона"></button>
             </div>
             <div class="tool-group">
-              <button id="drawRegionButton" data-tool="box" title="Рамка (Shift и перетаскивание)" aria-label="Рамка"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/></svg></button>
+              <button id="drawRegionButton" data-tool="box" title="Рамка (Shift и перетаскивание)" aria-label="Рамка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10C21 5 21 5 21 9v6c0 4 0 4-4 4H7c-4 0-4 0-4-4V9c0-4 0-4 4-4Z"/></svg></button>
               <button data-tool="ellipse" title="Эллипс" aria-label="Эллипс"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg></button>
               <button data-tool="arrow" title="Стрелка" aria-label="Стрелка"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M8 4h12v12"/></svg></button>
               <button data-tool="pen" title="Карандаш" aria-label="Карандаш"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15 16 3l5 5L9 20l-7 2zM13 6l5 5"/></svg></button>
+              <span class="weight-sample" aria-hidden="true"></span>
               <select id="lineWeight" aria-label="Толщина линии" title="Толщина линии"><option value="2">2 px</option><option value="4">4 px</option><option value="6">6 px</option></select>
               <button id="undoShape" title="Отменить последнее изменение рисунка" aria-label="Отменить изменение рисунка" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12"/></svg></button>
               <button id="redoShape" hidden title="Повторить изменение рисунка" aria-label="Повторить"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-6 6M21 10H10a6 6 0 0 0 0 12"/></svg></button>
@@ -180,6 +182,7 @@
   </div>
 
   <!-- Скрипты -->
+  <script src="js/motion.js"></script>
   <script src="js/indexeddb_manager.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/file_manager.js"></script>
