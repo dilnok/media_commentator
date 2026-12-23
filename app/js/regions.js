@@ -103,8 +103,8 @@ function selectTool(next) {
   if (currentRegion && !next) weight.value = String(currentRegion.weight || 2);
   document.querySelector('.weight-sample').style.setProperty('--weight',weight.value+'px');
   byId('drawHint').textContent = tool === 'pen' && currentRegion?.kind === 'pen'
-    ? 'Добавьте штрих · Esc — закончить рисунок' : tool ? 'Проведите по кадру · Esc — отменить' :
-    currentRegion ? 'Тяните за рисунок или его узлы · Esc — убрать' : 'Shift + перетаскивание — рамка';
+    ? uiText('Добавьте штрих · Esc — закончить рисунок') : tool ? uiText('Проведите по кадру · Esc — отменить') :
+    currentRegion ? uiText('Тяните за рисунок или его узлы · Esc — убрать') : uiText('Shift + перетаскивание — рамка');
   mediaContainer.style.cursor = tool ? 'crosshair' : 'grab';
 }
 

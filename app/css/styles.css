@@ -691,3 +691,6 @@ button svg {
   #currentTitle { display:none; }
   #annotationBar { gap:3px; }
 }
+
+#appLanguage {margin-left:auto;max-width:108px;padding:3px 6px;font:inherit;cursor:pointer;border:1px solid #80809040;border-radius:8px;background:transparent;color:inherit}
+#appLanguage:focus-visible {outline:2px solid var(--primary-color)}

@@ -81,7 +81,7 @@ function syncDraftTime() {
   const label = rangeLabel(draftRange);
   byId('draftClock').textContent = label;
   draftBar.classList.toggle('has-drawing',!!currentRegion);
-  draftBar.setAttribute('aria-label','Диапазон комментария ' + label + (currentRegion ? ' · с рисунком' : ''));
+  draftBar.setAttribute('aria-label',uiText('Диапазон комментария ') + label + (currentRegion ? uiText(' · с рисунком') : ''));
   positionBar(draftBar,draftRange);
 }
 
@@ -182,7 +182,7 @@ function makeBar(comment = null) {
     for (const edge of ['start','end']) {
       const handle = document.createElement('span');
       handle.dataset.edge = edge;
-      if (movable) handle.title = edge === 'start' ? 'Изменить начало' : 'Изменить конец';
+      if (movable) handle.title = edge === 'start' ? uiText('Изменить начало') : uiText('Изменить конец');
       bar.append(handle);
     }
   }
@@ -190,13 +190,13 @@ function makeBar(comment = null) {
     bar.classList.add('movable');
     attachBarEvents(bar,comment);
   } else bar.addEventListener('click',()=>jumpTo(comment));
-  const help = 'Тяните за середину, чтобы переместить, за края — чтобы изменить длину';
+  const help = uiText('Тяните за середину, чтобы переместить, за края — чтобы изменить длину');
   if (!comment) bar.title = help;
   else {
     bar.classList.toggle('point', !hasRange(comment));
     bar.classList.toggle('done',comment.commentColor === '#11a900');
     bar.style.color = comment.color;
-    const label = rangeLabel(comment) + (comment.region ? ' · с рисунком' : '') + ' · ' + comment.name + ' — ' + comment.text;
+    const label = rangeLabel(comment) + (comment.region ? uiText(' · с рисунком') : '') + ' · ' + comment.name + ' — ' + comment.text;
     bar.title = movable ? label + '\n' + help : label;
     bar.setAttribute('aria-label',label);
     positionBar(bar,comment);

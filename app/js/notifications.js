@@ -1,4 +1,4 @@
-const appTitle = document.title;
+const appTitle = () => uiText('Медиа Комментатор 2.11');
 const replacedNames = new Set();
 const showUpdated = byId('showUpdated');
 const notifyToggle = byId('notifyToggle');
@@ -10,7 +10,7 @@ let alertAudio;
 try { alertsEnabled = localStorage.getItem(notifyKey) === 'on'; } catch {}
 
 function updateBell() {
-  const label = (alertsEnabled ? 'Выключить' : 'Включить') + ' звуковой сигнал при замене файлов';
+  const label = (alertsEnabled ? uiText('Выключить') : uiText('Включить')) + uiText(' звуковой сигнал при замене файлов');
   notifyToggle.setAttribute('aria-pressed',String(alertsEnabled));
   notifyToggle.setAttribute('aria-label',label);
   notifyToggle.title = label;
@@ -62,7 +62,7 @@ notifyToggle.addEventListener('click',async()=>{
     }
   } catch {
     saveAlerts(false);
-    hint.textContent = 'Не удалось включить звуковой сигнал.';
+    hint.textContent = uiText('Не удалось включить звуковой сигнал.');
     hintTimeout = setTimeout(()=> { hint.textContent = ''; },7000);
   } finally { notifyToggle.disabled = false; }
 });
@@ -72,10 +72,10 @@ function updateReplacementSummary() {
   const count = replacedNames.size;
   if (!count) updatedOnly = false;
   byId('replacedFiles').hidden = !count;
-  byId('replacementCount').textContent = count ? 'Обновлено файлов: ' + count : '';
+  byId('replacementCount').textContent = count ? uiText('Обновлено файлов: ') + count : '';
   showUpdated.setAttribute('aria-pressed',String(updatedOnly));
-  showUpdated.querySelector('strong').textContent = updatedOnly ? 'Назад' : 'Показать';
-  document.title = (count ? '(' + count + ') ' : '') + selectedFolderHandle.name + ' · ' + appTitle;
+  showUpdated.querySelector('strong').textContent = updatedOnly ? uiText('Назад') : uiText('Показать');
+  document.title = (count ? '(' + count + ') ' : '') + selectedFolderHandle.name + ' · ' + appTitle();
 }
 function setUpdatedOnly(enabled) {
   updatedOnly = enabled;
@@ -95,7 +95,7 @@ byId('clearUpdated').addEventListener('click',()=>{
 function markReplacement(media) {
   const changed = replacedNames.has(media.name);
   media.changed.hidden = !changed;
-  media.changed.textContent = changed ? 'Файл обновлён' : '';
+  media.changed.textContent = changed ? uiText('Файл обновлён') : '';
   media.item.classList.toggle('changed',changed);
 }
 function resetReplacementSummary(refresh) {
@@ -108,3 +108,4 @@ function resetReplacementSummary(refresh) {
   }
   updateReplacementSummary();
 }
+

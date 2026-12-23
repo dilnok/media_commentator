@@ -21,7 +21,7 @@ async function navigate(action) {
     await action();
   } catch (error) {
     if (error.name !== 'AbortError') {
-      message('Не удалось открыть папку. ' + error.message, true);
+      message(uiText('Не удалось открыть папку. ') + error.message, true);
       loadingStatus.textContent = '';
     }
     history.replaceState(null, '', location.pathname + location.search + activeHash);
@@ -46,20 +46,20 @@ async function folderKey(folder) {
 
 selectFolderButton.addEventListener('click', () => navigate(async () => {
   if (!allowDiscard()) return;
-  if (!window.showDirectoryPicker) throw Error('Откройте программу в Chrome или Edge на компьютере.');
+  if (!window.showDirectoryPicker) throw Error(uiText('Откройте программу в Chrome или Edge на компьютере.'));
   const folder = await window.showDirectoryPicker({mode:'readwrite'});
   let key = null;
   try { key = await folderKey(folder); } catch (error) { console.warn(error); }
   await loadFolder(folder,false,key);
   hidePermission();
   try {
-    if (!key) throw Error('Нет ключа папки');
+    if (!key) throw Error(uiText('Нет ключа папки'));
     activeHash = '#folder=' + encodeURIComponent(key);
     history.pushState(null, '', activeHash);
   } catch {
     activeHash = '';
     history.replaceState(null, '', location.pathname + location.search);
-    message('Папка открыта. Браузер не смог запомнить ссылку на неё.', true);
+    message(uiText('Папка открыта. Браузер не смог запомнить ссылку на неё.'), true);
   }
 }));
 
@@ -81,13 +81,13 @@ function initializeFromUrl() {
     }
     const key = decodeURIComponent(hash.slice(8));
     const folder = await getFolderHandle(key);
-    if (!folder) throw Error('Выберите «' + key + '» вручную.');
+    if (!folder) throw Error(uiText('Выберите «') + key + uiText('» вручную.'));
     if (await folder.queryPermission({mode:'readwrite'}) === 'granted') {
       await loadFolder(folder,false,key);
       activeHash = hash;
     } else {
       pendingFolderHandle = folder;
-      document.getElementById('permission-text').textContent = 'Разрешите доступ к папке «' + key + '».';
+      document.getElementById('permission-text').textContent = uiText('Разрешите доступ к папке «') + key + uiText('».');
       permissionBanner.style.display = 'block';
     }
   });
@@ -98,7 +98,7 @@ grantPermissionButton.addEventListener('click', () => navigate(async () => {
   if (!folder || !allowDiscard()) return;
   if (await folder.requestPermission({mode:'readwrite'}) !== 'granted') {
     hidePermission();
-    throw Error('Доступ запрещён. Выберите папку вручную.');
+    throw Error(uiText('Доступ запрещён. Выберите папку вручную.'));
   }
   await loadFolder(folder,false,decodeURIComponent(location.hash.slice(8)));
   activeHash = location.hash;

@@ -23,7 +23,7 @@ function parseDocument(filename, text) {
     }
     return data;
   } catch {
-    throw Error('Проверьте содержимое «' + filename + '». Запись в этот файл остановлена.');
+    throw Error(uiText('Проверьте содержимое «') + filename + uiText('». Запись в этот файл остановлена.'));
   }
 }
 
@@ -68,16 +68,16 @@ class ReviewStore {
 
   async change(file, mutate) {
     const update = async () => {
-      if (this.invalid.has(file)) throw Error('Исправьте «' + file + '» и нажмите «Обновить».');
+      if (this.invalid.has(file)) throw Error(uiText('Исправьте «') + file + uiText('» и нажмите «Обновить».'));
       let handle;
       try {
         handle = await this.folder.getFileHandle(file);
       } catch (error) {
         if (error.name !== 'NotFoundError') throw error;
       }
-      const conflict = () => Error('Файл «' + file + '» изменился. Нажмите «Обновить» и повторите действие.');
+      const conflict = () => Error(uiText('Файл «') + file + uiText('» изменился. Нажмите «Обновить» и повторите действие.'));
       if (!handle && this.documents.has(file)) throw conflict();
-      if (handle && handle.name !== file) throw Error('Проверьте регистр имени в «' + handle.name + '».');
+      if (handle && handle.name !== file) throw Error(uiText('Проверьте регистр имени в «') + handle.name + uiText('».'));
       const original = handle ? await (await handle.getFile()).text() : '';
       const retry = !original && this.pendingCreation.has(file);
       const data = handle && !retry ? parseDocument(file, original) : {};
@@ -105,15 +105,15 @@ class ReviewStore {
   }
 
   changeOwn(actor, mutate) {
-    if (!validName(actor)) throw Error('Укажите корректное имя.');
+    if (!validName(actor)) throw Error(uiText('Укажите корректное имя.'));
     const file = authorFile(actor);
     // В Windows одно имя файла может иметь несколько вариантов регистра.
     const collision = [...this.documents.keys(), ...this.invalid].some(key =>
       key !== file && key.toLowerCase() === file.toLowerCase());
-    if (collision) throw Error('Проверьте регистр имени автора.');
+    if (collision) throw Error(uiText('Проверьте регистр имени автора.'));
     return this.change(file, data => {
       if (Object.values(data).some(row => row.comments.some(c => c.name !== actor))) {
-        throw Error('В файле «' + file + '» есть записи другого автора. Изменения не внесены.');
+        throw Error(uiText('В файле «') + file + uiText('» есть записи другого автора. Изменения не внесены.'));
       }
       mutate(data);
     });
@@ -128,25 +128,25 @@ class ReviewStore {
 
   edit(media, comment, actor, action) {
     if (!actor || actor !== comment.name) {
-      throw Error('Только автор может изменять или удалять комментарий.');
+      throw Error(uiText('Только автор может изменять или удалять комментарий.'));
     }
     const file = this.sources.get(comment);
-    if (file !== authorFile(actor)) throw Error('Комментарий находится вне файла автора. Обновите список.');
+    if (file !== authorFile(actor)) throw Error(uiText('Комментарий находится вне файла автора. Обновите список.'));
     return this.changeOwn(actor, data => {
       const list = data[media]?.comments ?? [];
       const matches = list.filter(c => c.name === comment.name && (comment.id != null
         ? c.id === comment.id : JSON.stringify(c) === JSON.stringify(comment)));
-      if (matches.length !== 1) throw Error('Комментарий изменился. Нажмите «Обновить».');
+      if (matches.length !== 1) throw Error(uiText('Комментарий изменился. Нажмите «Обновить».'));
       const target = matches[0];
-      if (target.name !== actor) throw Error('Имя автора не совпадает.');
+      if (target.name !== actor) throw Error(uiText('Имя автора не совпадает.'));
       if (action === 'delete') {
         list.splice(list.indexOf(target), 1);
       } else if (action?.type === 'range') {
         if (target.time !== comment.time || target.endTime !== comment.endTime) {
-          throw Error('Диапазон уже изменён. Нажмите «Обновить».');
+          throw Error(uiText('Диапазон уже изменён. Нажмите «Обновить».'));
         }
         if (!Number.isFinite(action.time) || !Number.isFinite(action.endTime) ||
-            action.time < 0 || action.endTime <= action.time) throw Error('Некорректный диапазон.');
+            action.time < 0 || action.endTime <= action.time) throw Error(uiText('Некорректный диапазон.'));
         target.time = action.time;
         target.endTime = action.endTime;
       } else {
@@ -161,3 +161,4 @@ class ReviewStore {
     });
   }
 }
+

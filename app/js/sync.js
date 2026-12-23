@@ -7,9 +7,9 @@ const unread = new Map();
 function syncStatus(ok) {
   const status = byId('syncState');
   status.hidden = !selectedFolderHandle;
-  status.textContent = ok ? 'Автообновление' : 'Нет доступа';
+  status.textContent = ok ? uiText('Автообновление') : uiText('Нет доступа');
   status.classList.toggle('offline',!ok);
-  status.title = ok ? 'Проверка папки каждые 5 секунд' : 'Не удалось прочитать папку. Проверьте доступ.';
+  status.title = ok ? uiText('Проверка папки каждые 5 секунд') : uiText('Не удалось прочитать папку. Проверьте доступ.');
 }
 
 function updateUnread() {
@@ -21,7 +21,7 @@ function updateUnread() {
   }
   const button = byId('newReplies');
   const count = unread.get(currentMediaFile?.name)?.size || 0;
-  button.textContent = 'Новые · ' + count;
+  button.textContent = uiText('Новые · ') + count;
   button.hidden = !count;
 }
 
@@ -85,7 +85,7 @@ async function checkFolderUpdates() {
       collectUnread(commentsData,rows);
       reviewStore = next;
       commentsData = rows;
-      folderWarning.textContent = next.invalid.size ? 'Не удалось прочитать: ' + [...next.invalid].join(', ') : '';
+      folderWarning.textContent = next.invalid.size ? uiText('Не удалось прочитать: ') + [...next.invalid].join(', ') : '';
       updateListState();
       renderComments(true);
       redrawAllRegions();
@@ -112,7 +112,7 @@ async function checkFolderUpdates() {
     if (files === mediaFiles && replaced && alertsEnabled) playAlert();
   } catch (error) {
     if (generation === syncGeneration) syncStatus(false);
-    console.warn('Проверка папки',error);
+    console.warn(uiText('Проверка папки'),error);
   } finally { readingUpdates = false; }
 }
 

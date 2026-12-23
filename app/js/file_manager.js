@@ -23,7 +23,7 @@ async function loadFolder(folder, refresh = false, key = refresh ? folderStorage
   syncGeneration++;
   const store = new ReviewStore(folder);
   const files = [];
-  loadingStatus.textContent = 'Анализ папки…';
+  loadingStatus.textContent = uiText('Анализ папки…');
   const entries = new Map();
   await store.load(entries);
   for (const entry of entries.values()) {
@@ -34,7 +34,7 @@ async function loadFolder(folder, refresh = false, key = refresh ? folderStorage
   files.sort((a,b) => a.name.localeCompare(b.name, 'ru', {numeric:true}));
   const previous = refresh ? files.find(file => file.name === currentMediaFile?.name) : null;
   if (refresh && !previous && !allowDiscard()) {
-    loadingStatus.textContent = 'Обновление отменено';
+    loadingStatus.textContent = uiText('Обновление отменено');
     return false;
   }
   const restore = previous && isVideo() ? videoPlayer.currentTime : 0;
@@ -42,8 +42,8 @@ async function loadFolder(folder, refresh = false, key = refresh ? folderStorage
   reviewStore = store;
   commentsData = store.byMedia();
   mediaFiles = files;
-  folderWarning.textContent = store.invalid.size ? 'Не удалось прочитать: ' + [...store.invalid].join(', ') +
-    '. Проверьте файлы и нажмите «Обновить».' : '';
+  folderWarning.textContent = store.invalid.size ? uiText('Не удалось прочитать: ') + [...store.invalid].join(', ') +
+    uiText('. Проверьте файлы и нажмите «Обновить».') : '';
   mediaList.replaceChildren(...files.map(createMediaListItem));
   setupWorkspace(folder,key,refresh);
   const selected = previous || files[0];
@@ -57,7 +57,7 @@ async function loadFolder(folder, refresh = false, key = refresh ? folderStorage
     resetMedia();
     renderComments();
     filterFiles();
-    emptyView.textContent = 'В этой папке нет поддерживаемых медиафайлов';
+    emptyView.textContent = uiText('В этой папке нет поддерживаемых медиафайлов');
   }
   updateControls();
   loadMetadata(files);
@@ -68,9 +68,9 @@ function createMediaListItem(media) {
   const li = document.createElement('li');
   li.className = 'media-item';
   li.title = media.name;
-  li.innerHTML = '<button class="checkmark-button" title="Выполнено"></button>' +
+  li.innerHTML = uiText('<button class="checkmark-button" title="Выполнено"></button>') +
     '<div class="media-info-container"><strong></strong><div class="metadata-line">' +
-    '<span class="meta">Чтение…</span><span class="comment-count"></span></div></div>';
+    uiText('<span class="meta">Чтение…</span><span class="comment-count"></span></div></div>');
   li.querySelector('strong').textContent = media.name;
   const icon = document.createElement('span');
   icon.className = 'file-icon';
@@ -113,7 +113,7 @@ function updateListState() {
     const row = commentsData[media.name];
     const wasDone = media.check.getAttribute('aria-pressed');
     media.check.setAttribute('aria-pressed',String(!!row?.completed));
-    media.check.setAttribute('aria-label','Выполнено · ' + media.name);
+    media.check.setAttribute('aria-label',uiText('Выполнено · ') + media.name);
     media.item.classList.toggle('completed', !!row?.completed);
     if (wasDone !== null && (wasDone==='true') !== !!row?.completed)
       motion.status(media.check,!!row?.completed);
@@ -127,7 +127,7 @@ function updateListState() {
 // Не открываем одновременно все тяжёлые файлы в папке.
 async function loadMetadata(files) {
   let next = 0, finished = 0, failed = 0;
-  loadingStatus.textContent = files.length ? 'Чтение данных…' : 'Медиафайлы не найдены';
+  loadingStatus.textContent = files.length ? uiText('Чтение данных…') : uiText('Медиафайлы не найдены');
   async function worker() {
     while (files === mediaFiles && next < files.length) {
       const media = files[next++];
@@ -138,17 +138,17 @@ async function loadMetadata(files) {
         trackFile(media,file);
         const info = await metadata(file,media.type);
         if (fileStamp(file) === knownFiles.get(media.name)) {
-          label.textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + info;
+          label.textContent = (file.size / 1048576).toFixed(2) + uiText(' МБ · ') + info;
           if (label.offsetWidth) motion.appear(label,200);
         }
       } catch {
-        label.textContent = 'Не удалось прочитать данные';
+        label.textContent = uiText('Не удалось прочитать данные');
         failed++;
       }
       if (files !== mediaFiles) return;
       finished++;
-      loadingStatus.textContent = finished < files.length ? 'Загружено ' + finished + ' из ' + files.length :
-        'Файлов: ' + files.length + (failed ? ' · Ошибок: ' + failed : '');
+      loadingStatus.textContent = finished < files.length ? uiText('Загружено ') + finished + uiText(' из ') + files.length :
+        uiText('Файлов: ') + files.length + (failed ? uiText(' · Ошибок: ') + failed : '');
     }
   }
   await Promise.all(Array.from({length:Math.min(4,files.length)}, worker));
@@ -173,7 +173,7 @@ function metadata(file, type) {
       element.removeAttribute('src');
       URL.revokeObjectURL(url);
       if (info) resolve(info);
-      else reject(Error('Нет метаданных'));
+      else reject(Error(uiText('Нет метаданных')));
     }
     element.onerror = () => finish();
     if (video) element.preload = 'metadata';
@@ -205,7 +205,7 @@ function resetMedia() {
   previewUrl = null;
   toolbar.hidden = commentCanvas.hidden = true;
   emptyView.hidden = false;
-  emptyView.textContent = 'Открываем файл…';
+  emptyView.textContent = uiText('Открываем файл…');
   cancelStroke();
   selectTool(null);
   resetTransform();
@@ -236,7 +236,7 @@ async function selectMedia(media, keepDraft = false, restoreTime = null, replaci
     media.openStamp = null;
     showReplacement();
     emptyView.hidden = false;
-    emptyView.textContent = 'Не удалось открыть «' + media.name + '». Проверьте формат и доступ к файлу.';
+    emptyView.textContent = uiText('Не удалось открыть «') + media.name + uiText('». Проверьте формат и доступ к файлу.');
     updateControls();
   };
   try {
@@ -252,7 +252,7 @@ async function selectMedia(media, keepDraft = false, restoreTime = null, replaci
       element.style.display = 'block';
       mediaReady = true;
       commentCanvas.hidden = false;
-      media.item.querySelector('.meta').textContent = (file.size / 1048576).toFixed(2) + ' МБ · ' + dimensions(element,video);
+      media.item.querySelector('.meta').textContent = (file.size / 1048576).toFixed(2) + uiText(' МБ · ') + dimensions(element,video);
       if (replacing && media.openStamp === knownFiles.get(media.name)) dismissReplacement();
       else showReplacement();
       resetTransform();

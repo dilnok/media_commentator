@@ -26,8 +26,8 @@ function setupWorkspace(folder,key,refresh) {
       try { knownFiles = new Map(JSON.parse(localStorage.getItem(stateKey()) || '[]')); } catch {}
     }
   }
-  byId('folderLabel').textContent = folder.name || 'Выбрать папку';
-  byId('selectFolderButton').title = 'Сменить папку · ' + (folder.name || '');
+  byId('folderLabel').textContent = folder.name || uiText('Выбрать папку');
+  byId('selectFolderButton').title = uiText('Сменить папку · ') + (folder.name || '');
   stopReplacementTimer();
   changes.hidden = true;
   resetReplacementSummary(refresh);
@@ -123,8 +123,8 @@ function showReplacement() {
   if (changes.hidden) return;
   const alreadyOpen = media.openStamp === knownFiles.get(media.name);
   changes.firstElementChild.textContent = alreadyOpen
-    ? 'Файл изменился с прошлого просмотра. Обсуждение сохранено.'
-    : 'В папке появилась новая редакция файла.';
+    ? uiText('Файл изменился с прошлого просмотра. Обсуждение сохранено.')
+    : uiText('В папке появилась новая редакция файла.');
   byId('openReplacement').hidden = alreadyOpen;
   scheduleReplacementTimer();
 }

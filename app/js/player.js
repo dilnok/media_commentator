@@ -35,8 +35,8 @@ function syncPlayback(continuous = false) {
   if (continuous !== true) {
     seek.max = duration() || 1;
     seek.disabled = !duration();
-    const label = videoPlayer.paused ? 'Воспроизвести' : 'Пауза';
-    byId('play').title = label + ' (Пробел)';
+    const label = videoPlayer.paused ? uiText('Воспроизвести') : uiText('Пауза');
+    byId('play').title = label + uiText(' (Пробел)');
     byId('play').setAttribute('aria-label',label);
     byId('play').classList.toggle('playing',!videoPlayer.paused);
   }
@@ -73,7 +73,7 @@ function stepFrame(direction) {
 
 function togglePlayback() {
   if (!mediaReady || !isVideo()) return;
-  if (videoPlayer.paused) videoPlayer.play().catch(() => message('Не удалось запустить видео.', true));
+  if (videoPlayer.paused) videoPlayer.play().catch(() => message(uiText('Не удалось запустить видео.'), true));
   else videoPlayer.pause();
 }
 
@@ -119,7 +119,7 @@ function showPlayer(restoreTime) {
   if (!isVideo()) return;
   autoFPS = 25;
   fps.value = '0';
-  fps.options[0].textContent = 'Авто · 25 fps';
+  fps.options[0].textContent = uiText('Авто · 25 fps');
   videoPlayer.playbackRate = Number(rate.value);
   measureFPS();
   if (restoreTime != null) seekTo(restoreTime);
@@ -228,8 +228,8 @@ function setExpanded(expanded) {
   const before = motion.viewBefore();
   viewer.classList.toggle('expanded',expanded);
   button.setAttribute('aria-pressed',String(expanded));
-  button.textContent = expanded ? 'Свернуть' : 'На всю вкладку';
-  button.title = expanded ? 'Вернуться к комментариям (Esc)' : 'Развернуть на всю вкладку (T)';
+  button.textContent = expanded ? uiText('Свернуть') : uiText('На всю вкладку');
+  button.title = expanded ? uiText('Вернуться к комментариям (Esc)') : uiText('Развернуть на всю вкладку (T)');
   updateViewLayout();
   motion.viewAfter(before,expanded);
 }
@@ -245,11 +245,11 @@ async function fullscreen() {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await viewer.requestFullscreen();
-  } catch { message('Браузер не разрешил полноэкранный режим.',true); }
+  } catch { message(uiText('Браузер не разрешил полноэкранный режим.'),true); }
 }
 byId('fullscreen').addEventListener('click', fullscreen);
 document.addEventListener('fullscreenchange', () => {
-  byId('fullscreen').title = document.fullscreenElement ? 'Выйти из полноэкранного режима (Esc)' : 'Во весь экран (F)';
+  byId('fullscreen').title = document.fullscreenElement ? uiText('Выйти из полноэкранного режима (Esc)') : uiText('Во весь экран (F)');
   updateViewLayout();
 });
 

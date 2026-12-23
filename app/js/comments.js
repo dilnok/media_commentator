@@ -12,7 +12,7 @@ const saveStatus = document.getElementById('saveStatus');
 let savedNoticeTimer;
 function message(text, error = false) {
   clearTimeout(savedNoticeTimer);
-  if (text === 'Сохранено') savedNoticeTimer = setTimeout(() => message(''), 2200);
+  if (text === uiText('Сохранено')) savedNoticeTimer = setTimeout(() => message(''), 2200);
   saveStatus.textContent = text;
   saveStatus.classList.toggle('error', error);
 }
@@ -45,7 +45,7 @@ function hasDraft() {
 }
 
 function allowDiscard() {
-  return !hasDraft() || confirm('Удалить черновик и продолжить?');
+  return !hasDraft() || confirm(uiText('Удалить черновик и продолжить?'));
 }
 
 async function persist(change, sent = false) {
@@ -54,14 +54,14 @@ async function persist(change, sent = false) {
   saving = true;
   updateControls();
   const origin = sent && !draftTrack.hidden ? draftBar.getBoundingClientRect() : null;
-  message('Сохранение…');
+  message(uiText('Сохранение…'));
   try {
     await change();
     if (sent) clearDraft();
-    message('Сохранено');
+    message(uiText('Сохранено'));
   } catch (error) {
-    const detail = error.name === 'NotAllowedError' ? 'Разрешите запись в папку.' : error.message;
-    message('Не сохранено. ' + detail, true);
+    const detail = error.name === 'NotAllowedError' ? uiText('Разрешите запись в папку.') : error.message;
+    message(uiText('Не сохранено. ') + detail, true);
     if (sent) motion.shake();
     renderMarkers();
     redrawAllRegions();
@@ -143,8 +143,8 @@ const replyContext = document.getElementById('replyContext');
 function cancelReply() {
   replyTarget = null;
   replyContext.hidden = true;
-  commentInput.placeholder = 'Введите комментарий…';
-  sendCommentButton.textContent = 'Отправить';
+  commentInput.placeholder = uiText('Введите комментарий…');
+  sendCommentButton.textContent = uiText('Отправить');
 }
 document.getElementById('cancelReply').addEventListener('click',cancelReply);
 
@@ -153,10 +153,10 @@ function replyTo(c) {
   if (isVideo()) videoPlayer.pause();
   if (!replyTarget && !commentInput.value && !currentRegion && !draftRange) setRangeMode(false);
   replyTarget = {id:commentKey(c),name:c.name};
-  replyContext.firstElementChild.textContent = 'Ответ для ' + c.name + ' · ' + c.text;
+  replyContext.firstElementChild.textContent = uiText('Ответ для ') + c.name + ' · ' + c.text;
   replyContext.hidden = false;
-  commentInput.placeholder = 'Напишите ответ…';
-  sendCommentButton.textContent = 'Ответить';
+  commentInput.placeholder = uiText('Напишите ответ…');
+  sendCommentButton.textContent = uiText('Ответить');
   commentInput.focus({preventScroll:true});
 }
 
@@ -214,7 +214,7 @@ function renderComments(animate = false) {
   hovered = null;
   if (animate) motion.count(byId('discussionCount'),list.length);
   else byId('discussionCount').textContent = list.length;
-  commentsList.dataset.empty = currentMediaFile ? 'Пока нет комментариев' : 'Выберите файл для обсуждения';
+  commentsList.dataset.empty = currentMediaFile ? uiText('Пока нет комментариев') : uiText('Выберите файл для обсуждения');
   for (const {c,depth,parent} of orderDiscussion(list)) {
     const item = document.createElement('article');
     item.className = 'comment';
@@ -233,7 +233,7 @@ function renderComments(animate = false) {
     meta.append(name);
     if (c.replyTo != null) {
       const context = document.createElement('span');
-      context.textContent = parent ? '↳ ' + parent.name : 'Ответ для ' + (c.replyName || 'автора') + ' · исходная запись недоступна';
+      context.textContent = parent ? '↳ ' + parent.name : uiText('Ответ для ') + (c.replyName || uiText('автора')) + uiText(' · исходная запись недоступна');
       if (parent) context.title = parent.text;
       meta.append(context);
     }
@@ -241,12 +241,12 @@ function renderComments(animate = false) {
       const badge = document.createElement('button');
       badge.className = 'timecode';
       badge.textContent = rangeLabel(c);
-      badge.title = hasRange(c) ? 'К началу диапазона' : 'Перейти к кадру';
+      badge.title = hasRange(c) ? uiText('К началу диапазона') : uiText('Перейти к кадру');
       badge.addEventListener('click', () => jumpTo(c));
       meta.append(badge);
     }
     if (c.region) {
-      const shape = noteButton('region-indicator','Показать пометку','M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 9h6v6H9z',()=>{
+      const shape = noteButton('region-indicator',uiText('Показать пометку'),'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 9h6v6H9z',()=>{
         if (timed(c)) jumpTo(c);
         else { resetTransform(); highlight(c); }
       });
@@ -268,18 +268,18 @@ function renderComments(animate = false) {
     content.append(meta,text);
     const actions = document.createElement('div');
     actions.className = 'note-actions';
-    const reply = noteButton('reply-button','Ответить','M10 5 3 12l7 7v-5c5 0 8 1 11 5-1-8-4-10-11-10z',()=>replyTo(c));
+    const reply = noteButton('reply-button',uiText('Ответить'),'M10 5 3 12l7 7v-5c5 0 8 1 11 5-1-8-4-10-11-10z',()=>replyTo(c));
     actions.append(reply);
     const group = document.createElement('div');
     group.className = 'button-group';
     group.dataset.owner = c.name;
     for (const [type,path,title,action] of [
-      ['flag','M5 21V4h14l-3 5 3 5H5','Важно','#ff0032'],
-      ['check','M4 12l5 5L20 6','Выполнено','#11a900'],
-      ['delete','M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7','Удалить свой комментарий','delete']
+      ['flag','M5 21V4h14l-3 5 3 5H5',uiText('Важно'),'#ff0032'],
+      ['check','M4 12l5 5L20 6',uiText('Выполнено'),'#11a900'],
+      ['delete','M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',uiText('Удалить свой комментарий'),'delete']
     ]) {
       const active = c.commentColor === action;
-      const button = noteButton(type+'-button',active ? 'Снять отметку' : title,path,()=>{
+      const button = noteButton(type+'-button',active ? uiText('Снять отметку') : title,path,()=>{
         if (!requireName() || profileName() !== c.name) return;
         persist(() => reviewStore.edit(currentMediaFile.name,c,profileName(),active ? '#000000' : action));
       });
