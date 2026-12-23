@@ -1,6 +1,6 @@
 # Медиа Комментатор
 
-[Попробовать в браузере](https://dilnok.github.io/media_commentator/app/) · [Скачать 2.11 для работы офлайн](https://dilnok.github.io/media_commentator/media-commentator-2.11.zip) · [Презентация](https://dilnok.github.io/media_commentator/) · [English overview](https://dilnok.github.io/media_commentator/en.html)
+[Приложение в браузере](https://dilnok.github.io/media_commentator/app/) · [Скачать 2.11 для работы офлайн](https://dilnok.github.io/media_commentator/media-commentator-2.11.zip) · [Презентация](https://dilnok.github.io/media_commentator/) · [English overview](https://dilnok.github.io/media_commentator/en.html)
 
 Локальное веб-приложение для совместного обсуждения видео и изображений. Выделяйте отрезки на таймлайне, рисуйте поверх кадра и обсуждайте правки с командой. Комментарии хранятся рядом с медиафайлами в общей папке.
 
