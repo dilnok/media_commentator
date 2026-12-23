@@ -1,0 +1,132 @@
+/* Обычные радиусы остаются запасным вариантом для старых браузеров. */
+.outgoing-discussion {
+  position:fixed;
+  bottom:0;
+  right:0;
+  z-index:1999;
+  background:white;
+  overflow:hidden;
+  pointer-events:none;
+}
+.media-container.returning { overflow:visible; z-index:4; isolation:isolate; }
+.media-container.returning::before {
+  content:"";
+  position:absolute;
+  top:0;
+  right:0;
+  width:100vw;
+  height:100vh;
+  z-index:-1;
+  background:#101114;
+  pointer-events:none;
+}
+.brand > svg { background:var(--primary-color); border-radius:10px; }
+@supports (corner-shape:squircle) {
+  *, *::before, *::after { corner-shape:squircle; }
+  #seek::-webkit-slider-runnable-track { corner-shape:squircle; }
+  #seek::-webkit-slider-thumb { corner-shape:round; }
+  .checkmark-button, #profileDot, .marker.point, [data-edge]::before,
+  .note-meta strong::before, #syncState::before, .status-ring { corner-shape:round; }
+}
+
+.media-item, [data-tool] { position:relative; isolation:isolate; }
+.media-item.selected { background:transparent; border-color:transparent; }
+.media-item.selected::before, #annotationBar button[data-tool].active::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-1px;
+  pointer-events:none;
+  border-radius:inherit;
+  background:var(--secondary-color);
+  border:1px solid #fac8d3;
+}
+.viewer #annotationBar button[data-tool].active { background:transparent; color:white; }
+#annotationBar button[data-tool].active::before {
+  inset:0;
+  background:var(--primary-color);
+  border:0;
+}
+.media-item .replacement-wave {
+  position:absolute;
+  pointer-events:none;
+  inset:0;
+  border-radius:inherit;
+  background:linear-gradient(110deg, transparent 30%, #ff003227 50%, transparent 70%) 100% 0 / 300% 100%;
+}
+.checkmark-button, .check-button, .flag-button, #sendCommentButton { position:relative; }
+.checkmark-button { display:grid; place-items:center; }
+.checkmark-button svg { width:13px; height:13px; stroke-width:3; }
+.checkmark-button[aria-pressed=false] svg { opacity:0; }
+.status-ring {
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:16px;
+  height:16px;
+  border-radius:50%;
+  border:1.6px solid currentColor;
+  pointer-events:none;
+}
+#sendCommentButton .sent {
+  display:grid;
+  place-items:center;
+  position:absolute;
+  inset:0;
+  background:#13805d;
+  color:white;
+  border-radius:inherit;
+  pointer-events:none;
+}
+.sent svg { stroke-width:2.6; width:22px; height:22px; }
+#play.playing #playIcon { d:path('M6 4 L10 4 L10 20 L6 20 Z M14 4 L18 4 L18 20 L14 20 Z'); }
+.weight-sample {
+  display:block;
+  width:15px;
+  height:var(--weight,2px);
+  border-radius:3px;
+  background:currentColor;
+  margin-left:3px;
+  pointer-events:none;
+}
+.viewer:is(.expanded,:fullscreen) .weight-sample { color:white; }
+@container (max-width:560px) { .weight-sample { display:none; } }
+
+@keyframes rise-in {
+  from { opacity:0; translate:0 6px; }
+}
+@keyframes ring-out {
+  from { scale:.65; opacity:.95; }
+  to { scale:2.35; opacity:0; }
+}
+@keyframes spin { to { rotate:360deg; } }
+@keyframes grow-line { from { scale:0 1; } }
+@keyframes dot-in { from { scale:0; } }
+@media (prefers-reduced-motion:no-preference) {
+  button:not(.marker,.draft-bar), .toolbar select, #commentInput {
+    transition:background-color .12s, border-color .12s, color .12s, scale .1s;
+  }
+  button:enabled:active:not(.marker,.draft-bar) { scale:.95; }
+  .media-item, .comment { transition:background-color .15s; }
+  .status-ring { animation:ring-out .45s ease-out both; }
+  .refreshing svg { animation:spin .85s linear infinite; }
+  #replyContext:not([hidden]) { animation:rise-in .18s ease-out; }
+  #playIcon { transition:d .15s ease-in-out; }
+  .weight-sample { transition:height .15s ease-out; }
+  .marker-window .marker { transition:opacity .15s; }
+  #markers:has(.marker:is(:hover,:focus-visible,.dragging)) .marker:not(:hover,:focus-visible,.dragging) { opacity:.35; }
+  :is(.marker,.draft-bar) > svg { transition:translate .13s,filter .13s,stroke-width .12s; }
+  :is(.marker,.draft-bar) [data-edge]::before { transition:translate .13s,filter .13s,width .12s,height .12s,box-shadow .12s; }
+  :is(.marker,.draft-bar).dragging svg, .dragging [data-edge]::before {
+    translate:0 -1.5px;
+    filter:brightness(1.3);
+  }
+  #draftTrack:not([hidden]) .draft-bar svg {
+    transform-origin:left center;
+    animation:grow-line .2s ease-out;
+  }
+  #draftTrack:not([hidden]) .draft-bar [data-edge]::before { animation:dot-in .13s ease-out; }
+  #draftTrack:not([hidden]) .draft-bar [data-edge=end]::before { animation-delay:.1s; animation-fill-mode:backwards; }
+  .draft-bar line { transition:stroke-dasharray .2s ease; }
+  .draft-bar.has-drawing line { stroke-dasharray:10 0; stroke-dashoffset:4; }
+}

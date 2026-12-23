@@ -1,0 +1,33 @@
+name: Publish restored releases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/releases.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Publish missing releases from the archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/contents/CHANGELOG.md?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > changes.md
+          for v in 1.7 2.0 2.1 2.2 2.3 2.4 2.5 2.6 2.7 2.8 2.8.1 2.9 2.10 2.10.1 2.11; do
+            if gh release view "v$v" >/dev/null 2>&1; then continue; fi
+            tr -d '\r' < changes.md | awk -v heading="## [$v]" '/^## / {active=($0==heading); next} active {print}' > notes.md
+            test -s notes.md
+            echo >> notes.md
+            echo 'Восстановлено из архива. Распакуйте Source code (zip) и откройте `app/index.html` в Chrome или Edge на компьютере.' >> notes.md
+            latest=false
+            if [[ "$v" == 2.11 ]]; then latest=true; fi
+            gh release create "v$v" --verify-tag --title "Медиа Комментатор $v" --notes-file notes.md --latest="$latest"
+            sleep 3
+          done
